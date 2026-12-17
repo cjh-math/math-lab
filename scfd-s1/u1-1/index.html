@@ -223,8 +223,15 @@ function frame(now){
 }
 
 /* ---- 입력 ---- */
-cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
-  const st=e.shiftKey?.5:1; plot(Math.round(iX(px)/st)*st,px,py);});
+/* 핸드폰·아이패드 손가락, 펜, 마우스 어느 것으로 눌러도 한 번만 대입한다 */
+let lastTap=0;
+function tap(cx,cy,shift){const now=Date.now(); if(now-lastTap<350) return; lastTap=now;
+  const r=cv.getBoundingClientRect(),px=cx-r.left,py=cy-r.top; const st=shift?.5:1; plot(Math.round(iX(px)/st)*st,px,py);}
+cv.addEventListener('touchstart',e=>{e.preventDefault(); const t=e.changedTouches[0]; tap(t.clientX,t.clientY,false);},{passive:false});
+if(window.PointerEvent) cv.addEventListener('pointerdown',e=>{ if(e.pointerType!=='touch') tap(e.clientX,e.clientY,e.shiftKey); });
+else cv.addEventListener('mousedown',e=>tap(e.clientX,e.clientY,e.shiftKey));
+/* 혹시 오류가 나면 아래 말 칸에 그대로 보여 준다(원인 찾기용) */
+window.addEventListener('error',e=>{const s=document.getElementById('say'); if(s) s.innerHTML=`<div class="ln on">오류: ${e.message} (${e.lineno}줄)</div>`;});
 const join=()=>{if(!joinT) joinT=performance.now();};
 const undo=()=>{pts.pop(); say([]);};
 document.getElementById('bInf').onclick=infinity;
@@ -243,9 +250,10 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='ArrowRight'||e.key==='PageDown') load(1);
   else if(e.key==='ArrowLeft'||e.key==='PageUp') load(0);
 });
-document.querySelectorAll('button').forEach(b=>b.addEventListener('pointerup',()=>b.blur()));
+document.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>b.blur()));
 document.addEventListener('gesturestart',e=>e.preventDefault());
-new ResizeObserver(resize).observe(cv);
+if(window.ResizeObserver) new ResizeObserver(resize).observe(cv); else window.addEventListener('resize',resize);
+window.addEventListener('orientationchange',()=>setTimeout(resize,300));
 resize(); load(0); requestAnimationFrame(frame);
 </script>
 </body>
