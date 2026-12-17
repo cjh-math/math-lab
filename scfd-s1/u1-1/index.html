@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>식을 그림으로</title>
+<style>
+:root{--bg:#000;--ink:#fff;--dim:#fff;--lime:#ffe14a;--mint:#5ee0ff;--line:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{font-weight:700;margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;touch-action:none;
+  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+#app{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,40fr) minmax(0,60fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head plot" "foot plot";
+  padding:max(3.2vmin,env(safe-area-inset-top)) max(4vmin,env(safe-area-inset-right)) max(3.2vmin,env(safe-area-inset-bottom)) max(4vmin,env(safe-area-inset-left));gap:3vmin}
+#head{grid-area:head;min-width:0}
+#foot{grid-area:foot;display:flex;flex-direction:column;justify-content:flex-end;min-height:0}
+.crumb{white-space:nowrap;display:flex;align-items:center;gap:1.6vmin;font-size:2.4vmin;font-weight:800;color:var(--lime);letter-spacing:.02em}
+.crumb .dot{width:1vmin;height:1vmin;border-radius:50%;background:var(--dim)}
+.crumb button{font:inherit;color:var(--ink);background:none;border:.4vmin solid var(--ink);border-radius:99px;padding:.3vmin 1.6vmin;cursor:pointer}
+.crumb button.on{color:var(--bg);background:var(--lime);border-color:var(--lime);font-weight:700}
+h1{margin:2.4vmin 0 0;font-size:5.6vmin;line-height:1.25;font-weight:900;letter-spacing:-.02em;word-break:keep-all}
+#expr{margin-top:4vmin;font-weight:700;font-family:"Times New Roman","Cambria Math",serif;font-size:5.6vmin;white-space:nowrap}
+#expr i{font-style:italic}
+#expr .t{padding:0 .5vmin;border-radius:1vmin;transition:background .3s,color .3s,opacity .3s}
+#expr .t.hi{color:var(--lime);outline:.45vmin solid var(--lime);outline-offset:.2vmin}
+#expr .t.dim{}
+#say{padding-top:3vmin;font-size:3.2vmin;line-height:1.55;min-height:30vmin}
+#say .ln{opacity:0;transform:translateY(.8vmin);transition:opacity .35s,transform .35s;color:var(--lime);white-space:nowrap}
+#say .ln.on{opacity:1;transform:none}
+#say .ln.m{color:var(--ink);font-size:2.9vmin}
+#say .ln b{color:var(--bg);background:var(--lime);border-radius:.6vmin;padding:0 .6vmin}
+#say .f{font-family:"Times New Roman","Cambria Math",serif}
+#pills{display:flex;flex-wrap:nowrap;gap:1.1vmin;margin-top:2.4vmin}
+#pills button{white-space:nowrap;font:inherit;font-size:2.4vmin;font-weight:800;color:var(--ink);background:none;border:.4vmin solid var(--ink);
+  border-radius:1.2vmin;padding:1.2vmin 1.9vmin;cursor:pointer}
+#pills button:active{background:var(--lime);color:var(--bg);border-color:var(--lime)}
+#right{grid-area:plot;position:relative;min-width:0;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* 세로 화면(핸드폰) : 위 식 · 가운데 평면 · 아래 말·버튼 */
+@media (orientation:portrait){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head" "plot" "foot";gap:2vmin}
+  .crumb{font-size:3.2vmin} h1{font-size:6.4vmin;margin-top:1.6vmin} h1 br{display:none}
+  #expr{margin-top:2vmin;font-size:7.4vmin}
+  #say .ln{white-space:normal}
+  #say{min-height:15vmin;font-size:4.1vmin;padding-top:1vmin} #say .ln.m{font-size:3.5vmin}
+  #pills{gap:2vmin} #pills button{font-size:3.6vmin;padding:1.6vmin 2vmin;flex:1}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="head">
+    <div class="crumb">SCFD 1 · 식을 그림으로<span class="dot"></span><button data-s="0">장면 1</button><button data-s="1">장면 2</button></div>
+    <h1 id="title"></h1>
+    <div id="expr"></div>
+  </div>
+  <div id="foot">
+    <div id="say"></div>
+    <div id="pills">
+      <button id="bInf">x → ±∞</button>
+      <button id="bJoin">잇기</button>
+      <button id="bUndo">하나 지우기</button>
+      <button id="bReset">처음부터</button>
+    </div>
+  </div>
+  <div id="right"><canvas id="cv"></canvas></div>
+</div>
+<script>
+"use strict";
+/* 평면을 톡 치면 그 자리 x(정수)를 대입한다. 키보드가 있으면 숫자+Enter 도 된다. */
+const SCENES=[
+  {title:'이 식의 그래프, <br>어디부터 찍을까?', src:'3x^3-3x^2+2x+7', view:{x0:-2.6,x1:2.6,y0:-34,y1:42}},
+  {title:'인수분해된 식이면, <br>무엇을 대입할까?', src:'(x+1)(x-1)(x-3)', view:{x0:-2.6,x1:4.6,y0:-16,y1:16}},
+];
+const COL={ink:'#ffffff',dim:'#ffffff',lime:'#ffe14a',mint:'#5ee0ff',bg:'#000000'};
+let sc=0,E,V,pts=[],joinT=null,infT=null,W=0.3,LB=[];
+
+/* ---- 식 ---- */
+const num=s=>s.includes('/')?(([a,b])=>a/b)(s.split('/').map(Number)):parseFloat(s);
+function parse(src){
+  const s=src.replace(/\s/g,'').replace(/[−–]/g,'-').replace(/^y=/,'');
+  if(s.includes('(')){
+    const m=s.match(/^([+-]?[\d./]*)((?:x|\([^()]*\))(?:\^\d+)?(?:(?:x|\([^()]*\))(?:\^\d+)?)*)$/); if(!m) throw 0;
+    const a=m[1]===''||m[1]==='+'?1:m[1]==='-'?-1:num(m[1]); const fs=[],re=/(x|\(([^()]*)\))(?:\^(\d+))?/g; let t;
+    while((t=re.exec(m[2]))){const q=(t[2]??'x').match(/^x([+-][\d./]+)?$/); if(!q) throw 0; fs.push({r:q[1]?-num(q[1]):0,m:t[3]?+t[3]:1});}
+    const deg=fs.reduce((s,f)=>s+f.m,0);
+    return {kind:'fact',a,fs,deg,lead:a,f:x=>a*fs.reduce((p,f)=>p*Math.pow(x-f.r,f.m),1)};
+  }
+  const terms=s.match(/[+-]?[^+-]+/g).map(p=>{const q=p.match(/^([+-]?)([\d./]*)(x(?:\^(\d+))?)?$/); let c=q[2]?num(q[2]):1; if(q[1]==='-')c=-c; return {c,p:q[3]?(q[4]?+q[4]:1):0};}).sort((u,v)=>v.p-u.p);
+  return {kind:'poly',terms,deg:terms[0].p,lead:terms[0].c,f:x=>terms.reduce((s,t)=>s+t.c*Math.pow(x,t.p),0)};
+}
+const fm=v=>{if(Math.abs(v)<1e-9)v=0; return String(Math.round(v*1000)/1000).replace('-','−');};
+const fx=v=>v<0?'('+fm(v)+')':fm(v);
+const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹', sup=n=>String(n).split('').map(c=>SUP[c]).join('');
+function exprHTML(){
+  let h='<i>y</i> = ';
+  if(E.kind==='poly') E.terms.forEach((t,i)=>{const n=t.c<0,m=Math.abs(t.c);
+    h+=`<span class="t" id="t${i}">${i?(n?' − ':' + '):(n?'−':'')}${m===1&&t.p?'':fm(m)}${t.p?'<i>x</i>'+(t.p>1?sup(t.p):''):''}</span>`;});
+  else{ if(E.a!==1) h+=`<span class="t" id="ta">${E.a===-1?'−':fm(E.a)}</span>`;
+    E.fs.forEach((f,i)=>h+=`<span class="t" id="t${i}">${f.r?`(<i>x</i> ${f.r>0?'−':'+'} ${fm(Math.abs(f.r))})`:'<i>x</i>'}${f.m>1?sup(f.m):''}</span>`);}
+  return h;
+}
+let hiT;
+function hl(ids,ms){document.querySelectorAll('#expr .t').forEach(el=>{el.classList.remove('hi','dim'); if(ids.length) el.classList.add(ids.includes(el.id)?'hi':'dim');});
+  clearTimeout(hiT); if(ms) hiT=setTimeout(()=>hl([]),ms);}
+
+/* ---- 왼쪽 아래 말 (가장 최근 대입만) ---- */
+let sayTimers=[];
+function say(lines){
+  sayTimers.forEach(clearTimeout); sayTimers=[];
+  const el=document.getElementById('say');
+  el.innerHTML=lines.map(l=>`<div class="ln ${l.m?'m':''}">${l.h}</div>`).join('');
+  [...el.children].forEach((c,k)=>sayTimers.push(setTimeout(()=>c.classList.add('on'),80+k*450)));
+  return 80+lines.length*450;
+}
+function substitute(x){
+  const y=E.f(x), root=Math.abs(y)<1e-9, zero=Math.abs(x)<1e-12, L=[{h:`<span class="f"><i>x</i> = ${fm(x)}</span>`}];
+  let ids=[];
+  if(E.kind==='poly'){
+    if(zero){ const c=E.terms.find(t=>t.p===0);
+      L.push({h:'<i>x</i> 가 붙은 항은 모두 0',m:1}); L.push({h:`<span class="f">⇒ <i>y</i> = <b>${fm(c?c.c:0)}</b></span>  식에 이미 보이는 점`});
+      ids=E.terms.map((t,i)=>t.p===0?'t'+i:0).filter(Boolean);
+    }else{
+      L.push({h:'<span class="f">'+E.terms.map((t,i)=>(i?(t.c<0?' − ':' + '):(t.c<0?'−':''))+(t.p?`${Math.abs(t.c)===1?'':fm(Math.abs(t.c))+'·'}${fx(x)}${t.p>1?sup(t.p):''}`:fm(Math.abs(t.c)))).join('')+'</span>',m:1});
+      L.push({h:'<span class="f">= '+E.terms.map((t,i)=>{const v=t.c*Math.pow(x,t.p); return i?(v<0?' − '+fm(-v):' + '+fm(v)):fm(v);}).join('')+` = ${fm(y)}</span>`});
+    }
+  }else{
+    const vals=E.fs.map(f=>x-f.r);
+    L.push({h:'<span class="f">'+(E.a!==1?fm(E.a)+'·':'')+vals.map((v,k)=>Math.abs(v)<1e-12?'<b>(0)</b>':`(${fm(v)})${E.fs[k].m>1?sup(E.fs[k].m):''}`).join('')+'</span>',m:!root});
+    if(root){ L.push({h:'<span class="f">= 0</span>  괄호 하나가 0, 나머지는 안 봐도 된다'}); ids=vals.map((v,k)=>Math.abs(v)<1e-12?'t'+k:0).filter(Boolean); }
+    else L.push({h:`<span class="f">= ${fm(y)}</span>`});
+  }
+  const d=say(L); if(ids.length) hl(ids,2800); return {y,root,d};
+}
+
+/* ---- 화면 ---- */
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'); let Wd=0,Ht=0,M={l:30,r:30,t:30,b:30};
+function resize(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1; Wd=r.width;Ht=r.height; cv.width=Wd*d;cv.height=Ht*d; ctx.setTransform(d,0,0,d,0,0);
+  const u=Math.min(Wd,Ht); M={l:u*.05,r:u*.06,t:u*.06,b:u*.05};}
+const X=x=>M.l+(x-V.x0)/(V.x1-V.x0)*(Wd-M.l-M.r), Y=y=>M.t+(V.y1-y)/(V.y1-V.y0)*(Ht-M.t-M.b);
+const iX=p=>V.x0+(p-M.l)/(Wd-M.l-M.r)*(V.x1-V.x0);
+const U=()=>Math.min(innerWidth,innerHeight)/100; // 글자·선 굵기 단위
+const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
+
+function load(i){
+  sc=i; const S=SCENES[i]; E=parse(S.src); V={...S.view}; W=(V.x1-V.x0)*0.06; pts=[]; joinT=infT=null;
+  document.getElementById('title').innerHTML=S.title; document.getElementById('expr').innerHTML=exprHTML();
+  document.getElementById('say').innerHTML='<div class="ln m on">평면을 톡 — 그 자리 <i>x</i> 를 대입합니다</div>';
+  document.querySelectorAll('.crumb button').forEach(b=>b.classList.toggle('on',+b.dataset.s===i));
+}
+function plot(x,gx,gy){
+  if(!isFinite(x)) return; x=Math.round(x*1000)/1000;
+  const ex=pts.find(p=>Math.abs(p.x-x)<1e-9); if(ex){ex.flash=performance.now(); return;}
+  const r=substitute(x);
+  pts.push({x,y:r.y,type:r.root?'root':Math.abs(x)<1e-12?'key':'any',born:performance.now()+Math.min(r.d,1300),gx:gx??X(x),gy:gy??Y(0)});
+}
+function infinity(){
+  if(infT) return; infT=performance.now();
+  const n=E.deg,a=E.lead,rs=Math.sign(a),ls=rs*(n%2?-1:1),inf=s=>s>0?'+∞':'−∞';
+  const lead=`${a===1?'':a===-1?'−':fm(a)}<i>x</i>${n>1?sup(n):''}`;
+  hl(E.kind==='poly'?['t0']:[...document.querySelectorAll('#expr .t')].map(e=>e.id),3000);
+  say([{h:'<span class="f"><i>x</i> → ±∞</span>'},
+       {h:(E.kind==='fact'?'괄호를 다 풀면 맨 앞은 ':'맨 앞 ')+`<span class="f">${lead}</span> — 나머지를 다 이긴다`,m:1},
+       {h:`<span class="f"><i>x</i> → +∞ ⇒ <i>y</i> → ${inf(rs)}</span>`},
+       {h:`<span class="f"><i>x</i> → −∞ ⇒ <i>y</i> → ${inf(ls)}</span>  식에 이미 보이는 끝`}]);
+}
+function curve(a,b,lw,col){ if(b<=a) return; const n=Math.max(24,Math.ceil((X(b)-X(a))/2)); ctx.beginPath();
+  for(let i=0;i<=n;i++){const x=a+(b-a)*i/n,py=Math.max(-9e3,Math.min(9e3,Y(E.f(x)))); i?ctx.lineTo(X(x),py):ctx.moveTo(X(x),py);}
+  ctx.strokeStyle=col||COL.ink; ctx.lineWidth=lw||U()*1.1; ctx.lineJoin=ctx.lineCap='round'; ctx.stroke();}
+function head(x1,y1,x2,y2,col,L){const a=Math.atan2(y2-y1,x2-x1); ctx.beginPath(); ctx.moveTo(x2,y2); ctx.lineTo(x2-L*Math.cos(a-.4),y2-L*Math.sin(a-.4));
+  ctx.moveTo(x2,y2); ctx.lineTo(x2-L*Math.cos(a+.4),y2-L*Math.sin(a+.4)); ctx.strokeStyle=col; ctx.stroke();}
+function exitX(s){const n=600; for(let i=0;i<=n;i++){const x=s>0?V.x1-(V.x1-V.x0)*i/n:V.x0+(V.x1-V.x0)*i/n,y=E.f(x); if(y>=V.y0&&y<=V.y1) return x;} return s>0?V.x1:V.x0;}
+function axes(){
+  const u=U(), ox=X(0), oy=Y(0);
+  ctx.strokeStyle=COL.ink; ctx.lineWidth=u*.55;
+  ctx.beginPath(); ctx.moveTo(M.l-u,oy); ctx.lineTo(Wd-M.r+u*2,oy); ctx.stroke(); head(0,oy,Wd-M.r+u*2,oy,COL.ink,u*2.2);
+  ctx.beginPath(); ctx.moveTo(ox,Ht-M.b+u); ctx.lineTo(ox,M.t-u*2); ctx.stroke(); head(ox,Ht,ox,M.t-u*2,COL.ink,u*2.2);
+  ctx.fillStyle=COL.ink; ctx.font=`bold ${u*3}px "Times New Roman",serif`; ctx.textAlign='center'; ctx.textBaseline='top';
+  for(let x=Math.ceil(V.x0);x<=V.x1;x++){ if(!x) continue; ctx.beginPath(); ctx.moveTo(X(x),oy-u*.7); ctx.lineTo(X(x),oy+u*.7); ctx.stroke(); ctx.fillText(fm(x),X(x),oy+u*1.1);}
+  ctx.font=`italic bold ${u*3.6}px "Times New Roman",serif`; ctx.fillStyle=COL.ink; ctx.textBaseline='middle';
+  ctx.textAlign='left'; ctx.fillText('x',Wd-M.r+u*1.2,oy-u*3); ctx.fillText('y',ox+u*1.5,M.t-u*1.5);
+  ctx.textAlign='right'; ctx.textBaseline='top'; ctx.font=`bold ${u*3.2}px "Times New Roman",serif`; ctx.fillText('O',ox-u*.8,oy+u*.8);
+}
+function point(p,now){
+  const u=U(), t=ease((now-p.born+650)/650), tx=X(p.x), ty0=Y(p.y), ty=Math.max(M.t+u,Math.min(Ht-M.b-u,ty0)), off=ty!==ty0;
+  const px=p.gx+(tx-p.gx)*t, py=p.gy+(ty-p.gy)*t;
+  if(t<1){ctx.setLineDash([u*.8,u*.8]); ctx.strokeStyle=COL.ink; ctx.lineWidth=u*.4; ctx.beginPath(); ctx.arc(p.gx,p.gy,u*1.8,0,7); ctx.stroke(); ctx.setLineDash([]);}
+  const fl=p.flash&&now-p.flash<600?1+.6*Math.sin((now-p.flash)/600*Math.PI):1;
+  ctx.save(); ctx.translate(px,py); ctx.scale(fl,fl); const r=u*1.6;
+  if(p.type==='root'){ctx.strokeStyle=COL.lime; ctx.lineWidth=u*1; ctx.beginPath(); ctx.moveTo(-r,-r);ctx.lineTo(r,r);ctx.moveTo(r,-r);ctx.lineTo(-r,r); ctx.stroke();}
+  else if(p.type==='key'){ctx.fillStyle=COL.lime; ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.fill();}
+  else {ctx.fillStyle=COL.bg; ctx.strokeStyle=COL.mint; ctx.lineWidth=u*.75; ctx.beginPath(); ctx.arc(0,0,r*.9,0,7); ctx.fill(); ctx.stroke();}
+  ctx.restore();
+  if(t<1) return;
+  if(off){ctx.fillStyle=COL.mint; const d=ty0<ty?-1:1; ctx.beginPath(); ctx.moveTo(tx,ty+d*u*3.2); ctx.lineTo(tx-u,ty+d*u*1.9); ctx.lineTo(tx+u,ty+d*u*1.9); ctx.fill();}
+  const lab=`(${fm(p.x)}, ${fm(p.y)})`; ctx.font=`bold ${u*3.4}px "Times New Roman",serif`; const tw=ctx.measureText(lab).width, th=u*3.8, h=(V.x1-V.x0)*.002;
+  let sy=(Y(E.f(p.x+h))-Y(E.f(p.x-h)))/(X(p.x+h)-X(p.x-h)); if(!isFinite(sy)) sy=0; sy=Math.max(-30,Math.min(30,sy));
+  const nl=Math.hypot(sy,1), n=[sy/nl,-1/nl];
+  const place=n=>{const cx=tx+n[0]*u*4.2, cy=ty+n[1]*u*4.2; let x0=n[0]<-.2?cx-tw:n[0]>.2?cx:cx-tw/2;
+    return [Math.max(2,Math.min(Wd-tw-2,x0)),Math.max(2,Math.min(Ht-th-2,cy-th/2))];};
+  const hit=b=>LB.some(o=>b[0]<o[0]+o[2]&&o[0]<b[0]+tw&&b[1]<o[1]+th&&o[1]<b[1]+th);
+  let b=place(n); if(hit(b)){const b2=place([-n[0],-n[1]]); if(!hit(b2)) b=b2;} LB.push([b[0],b[1],tw]);
+  ctx.textAlign='left'; ctx.textBaseline='top'; ctx.lineWidth=u*1.2; ctx.strokeStyle=COL.bg; ctx.strokeText(lab,b[0],b[1]);
+  ctx.fillStyle=p.type==='any'?COL.mint:COL.lime; ctx.fillText(lab,b[0],b[1]);
+}
+function frame(now){
+  ctx.clearRect(0,0,Wd,Ht); axes();
+  ctx.save(); ctx.beginPath(); ctx.rect(0,M.t-U(),Wd,Ht-M.t-M.b+2*U()); ctx.clip();
+  for(const p of pts){const g=ease((now-p.born-120)/650); if(g>0) curve(p.x-W*g,p.x+W*g);}
+  if(joinT) curve(V.x0,V.x0+(V.x1-V.x0)*ease((now-joinT)/1600));
+  if(infT){const g=ease((now-infT-500)/900); if(g>0) for(const s of [1,-1]){const xe=exitX(s),L=(V.x1-V.x0)*.09*g,a=s>0?xe-L:xe,b=s>0?xe:xe+L;
+    curve(a,b); const e1=s>0?b:a,e0=e1-s*.01; ctx.lineWidth=U()*1.1; head(X(e0),Y(E.f(e0)),X(e1),Y(E.f(e1)),COL.ink,U()*2.6);}}
+  ctx.restore();
+  if(infT){const g=ease((now-infT-1100)/500); if(g>0){ctx.globalAlpha=g; ctx.font=`bold ${U()*4.6}px "Times New Roman",serif`; ctx.fillStyle=COL.lime; ctx.textBaseline='middle';
+    for(const s of [1,-1]){const xe=exitX(s),up=(s>0?Math.sign(E.lead):Math.sign(E.lead)*(E.deg%2?-1:1))>0;
+      ctx.textAlign=s>0?'right':'left'; ctx.fillText(up?'+∞':'−∞',X(xe)-s*U()*3.5,Math.max(M.t+U()*3,Math.min(Ht-M.b-U()*3,Y(E.f(xe))+(up?U()*3:-U()*3))));}
+    ctx.globalAlpha=1;}}
+  LB=[]; for(const p of pts) point(p,now);
+  requestAnimationFrame(frame);
+}
+
+/* ---- 입력 ---- */
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  const st=e.shiftKey?.5:1; plot(Math.round(iX(px)/st)*st,px,py);});
+const join=()=>{if(!joinT) joinT=performance.now();};
+const undo=()=>{pts.pop(); say([]);};
+document.getElementById('bInf').onclick=infinity;
+document.getElementById('bJoin').onclick=join;
+document.getElementById('bUndo').onclick=undo;
+document.getElementById('bReset').onclick=()=>load(sc);
+document.querySelectorAll('.crumb button').forEach(b=>b.onclick=()=>load(+b.dataset.s));
+let buf='';
+document.addEventListener('keydown',e=>{
+  if(/^[0-9.\-\/]$/.test(e.key)){buf+=e.key; return;}
+  if(e.key==='Enter'){ e.preventDefault(); if(buf){plot(num(buf.replace('−','-'))); buf='';} }
+  else if(e.key==='Backspace'){ if(buf) buf=buf.slice(0,-1); else undo(); }
+  else if(e.key===' '){e.preventDefault(); join();}
+  else if(e.key==='i'||e.key==='I') infinity();
+  else if(e.key==='r'||e.key==='R') load(sc);
+  else if(e.key==='ArrowRight'||e.key==='PageDown') load(1);
+  else if(e.key==='ArrowLeft'||e.key==='PageUp') load(0);
+});
+document.querySelectorAll('button').forEach(b=>b.addEventListener('pointerup',()=>b.blur()));
+document.addEventListener('gesturestart',e=>e.preventDefault());
+new ResizeObserver(resize).observe(cv);
+resize(); load(0); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
