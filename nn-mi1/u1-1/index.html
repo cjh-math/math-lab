@@ -32,6 +32,7 @@ h1{margin:1vmin 0 0;font-size:4.6vmin;font-weight:900;letter-spacing:-.02em;word
 .panel .cap{font-size:2.9vmin;min-height:7.6vmin;white-space:nowrap;text-align:center;line-height:1.35;color:var(--y);word-break:keep-all}
 .panel .cap .nm{color:var(--ink)}
 .panel .box{position:relative;flex:1;min-height:0}
+.panel.solo{width:100%;max-width:80vh;margin:0 auto} /* 너무 납작한 그림 X */
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 /* 칠판 투사(가로): 아래 1/3 은 비운다 — 뒷자리에서 가려 안 보이는 곳 */
 @media (orientation:landscape){#app{bottom:33.3vh}}
@@ -178,15 +179,15 @@ function sceneTangent(){
   $('pills').innerHTML='<button id="bTwo">점 하나 더</button><button id="bTight">바짝 붙이기</button><button id="bReset">처음부터</button>';
   const say=t=>{if($('say')._t!==t){$('say').innerHTML=t;$('say')._t=t;}};
   say('점 P 를 톡');
-  const body=$('body');body.className='';body.innerHTML='<div class="panel"><div class="box"></div></div>';
-  const f=x=>.1*x*x*x-.3*x*x-.5*x+2, df=x=>.3*x*x-.6*x-.5, a=1;
-  const pl=new Plot(body.querySelector('.box'),{x0:-3,x1:4.6,y0:-2.6,y1:3.8});
+  const body=$('body');body.className='';body.innerHTML='<div class="panel solo"><div class="box"></div></div>';
+  const f=x=>.8*(x-.6)*(x-.6)+.3, df=x=>1.6*(x-.6), a=1.4; // 이차함수 — 변곡 접선 X
+  const pl=new Plot(body.querySelector('.box'),{x0:-1.5,x1:3.2,y0:-.6,y1:4.4});
   // mode: none(점 P 만) → one(P 하나 지나는 직선, 흔들·관성) → two(P·Q 를 이은 직선)
   const s={mode:'none',th:Math.atan(df(a))+.9,w:0,drag:false,last:null,base:0,Q:null,selP:false,selQ:false,qDrag:false,down:null,tight:false,anim:null};
   const angleTo=(px,py)=>Math.atan2(-(py-pl.Y(f(a))),px-pl.X(a));
   const nearP=(px,py)=>Math.hypot(pl.X(a)-px,pl.Y(f(a))-py)<U()*6;
   const nearQ=(px,py)=>s.Q!=null&&Math.hypot(pl.X(s.Q)-px,pl.Y(f(s.Q))-py)<U()*6;
-  const clampQ=x=>Math.max(-2.8,Math.min(4.4,x));
+  const clampQ=x=>Math.max(-1.4,Math.min(2.9,x));
   const startLine=()=>{s.mode='one';s.w=0;s.base=performance.now();};
   const link=()=>{s.mode='two';s.selP=s.selQ=false;s.w=0;};
   function tapAt(px,py){
@@ -211,11 +212,11 @@ function sceneTangent(){
     if(s.drag){s.drag=false;if(d&&d.moved){const sg=s.w>=0?1:-1;s.w=sg*Math.max(Math.abs(s.w),2.6);}return;} // 살짝만 밀어도 관성으로 계속 돈다
     if(d&&!d.moved) tapAt(d.x,d.y);
   });
-  $('bTwo').onclick=()=>{if(s.Q==null){s.Q=a+2.2;s.selP=s.selQ=false;}};
+  $('bTwo').onclick=()=>{if(s.Q==null){s.Q=a+1.1;s.selP=s.selQ=false;}};
   // 바짝 붙이기: 화면에서 Q 중심이 P 중심과 지름의 85% 거리(살짝 겹쳐 붙음)
   const touchQ=sg=>{const D=U()*3*.85,X1=pl.X(a),Y1=pl.Y(f(a));let lo=0,hi=1;
     for(let i=0;i<30;i++){const d=(lo+hi)/2,x=a+sg*d;(Math.hypot(pl.X(x)-X1,pl.Y(f(x))-Y1)<D?lo=d:hi=d);}return a+sg*hi;};
-  $('bTight').onclick=()=>{if(s.Q==null)s.Q=a+2.2;if(s.mode!=='two')link();const sg=s.Q<a?-1:1;s.tight=true;s.anim={t:performance.now(),Q0:s.Q,sg};};
+  $('bTight').onclick=()=>{if(s.Q==null)s.Q=a+1.1;if(s.mode!=='two')link();const sg=s.Q<a?-1:1;s.tight=true;s.anim={t:performance.now(),Q0:s.Q,sg};};
   $('bReset').onclick=()=>go(1);
   let prev=performance.now();
   return now=>{
