@@ -172,28 +172,47 @@ function sceneContinuity(){
 /* ================= 장면 ② 접선 ================= */
 function sceneTangent(){
   $('title').textContent='점 P 에서 접선, 어떻게 그을까?';
-  $('pills').innerHTML='<button id="bLine">직선 긋기</button><button id="bTwo">점 하나 더</button><button id="bReset">처음부터</button>';
+  $('pills').innerHTML='<button id="bTwo">점 하나 더</button><button id="bTight">바짝 붙이기</button><button id="bReset">처음부터</button>';
   const say=t=>{if($('say')._t!==t){$('say').innerHTML=t;$('say')._t=t;}};
-  say('곡선 위의 점 P');
+  say('점 P 를 톡');
   const body=$('body');body.className='';body.innerHTML='<div class="panel"><div class="box"></div></div>';
   const f=x=>.1*x*x*x-.3*x*x-.5*x+2, df=x=>.3*x*x-.6*x-.5, a=1;
   const pl=new Plot(body.querySelector('.box'),{x0:-3,x1:4.6,y0:-2.6,y1:3.8});
-  const s={mode:'none',th:Math.atan(df(a))+.9,w:0,drag:false,last:null,base:0,Q:null,qDrag:false,state:''};
+  // mode: none(점 P 만) → one(P 하나 지나는 직선, 흔들·관성) → two(P·Q 를 이은 직선)
+  const s={mode:'none',th:Math.atan(df(a))+.9,w:0,drag:false,last:null,base:0,Q:null,selP:false,selQ:false,qDrag:false,down:null,tight:false,anim:null};
   const angleTo=(px,py)=>Math.atan2(-(py-pl.Y(f(a))),px-pl.X(a));
+  const nearP=(px,py)=>Math.hypot(pl.X(a)-px,pl.Y(f(a))-py)<U()*6;
+  const nearQ=(px,py)=>s.Q!=null&&Math.hypot(pl.X(s.Q)-px,pl.Y(f(s.Q))-py)<U()*6;
+  const clampQ=x=>Math.max(-2.8,Math.min(4.4,x));
+  const startLine=()=>{s.mode='one';s.w=0;s.base=performance.now();};
+  const link=()=>{s.mode='two';s.selP=s.selQ=false;s.w=0;};
+  function tapAt(px,py){
+    const onQ=nearQ(px,py)&&!(s.mode==='two'), onP=nearP(px,py);
+    if(s.mode!=='two'&&s.Q!=null){ // 두 점을 차례로 톡 → 이어서 직선
+      if(onQ&&(!onP||s.selP)){s.selQ=true;} else if(onP){s.selP=true;if(s.mode==='none')startLine();}
+      if(s.selP&&s.selQ) link(); return;}
+    if(s.mode==='none'&&onP) startLine();
+  }
   bindDrag(pl.cv,(px,py)=>{
-    const u=U();
-    if(s.mode==='two'){ if(Math.hypot(pl.X(s.Q)-px,pl.Y(f(s.Q))-py)<u*7||true){s.qDrag=true;s.Q=Math.max(-2.8,Math.min(4.4,pl.iX(px)));} return; }
-    if(s.mode==='one'){s.drag=true;s.w=0;s.last={t:performance.now(),a:angleTo(px,py)};}
+    s.down={x:px,y:py,t:performance.now(),moved:false};
+    if(s.mode==='two'&&nearQ(px,py)){s.qDrag=true;s.tight=false;s.anim=null;return;}
+    if(s.mode==='one'&&!nearP(px,py)&&!nearQ(px,py)){s.drag=true;s.w=0;s.last={t:performance.now(),a:angleTo(px,py)};}
   },(px,py)=>{
-    if(s.qDrag){s.Q=Math.max(-2.8,Math.min(4.4,pl.iX(px)));return;}
+    if(s.down&&Math.hypot(px-s.down.x,py-s.down.y)>U()*1.5)s.down.moved=true;
+    if(s.qDrag){s.Q=clampQ(pl.iX(px));return;}
     if(s.drag){const now=performance.now(),an=angleTo(px,py);let d=an-s.last.a;while(d>Math.PI/2)d-=Math.PI;while(d<-Math.PI/2)d+=Math.PI;
       s.th+=d;const dt=Math.max(1,now-s.last.t)/1000;s.w=.6*s.w+.4*(d/dt);s.last={t:now,a:an};}
   },()=>{
+    const d=s.down;s.down=null;
     if(s.qDrag){s.qDrag=false;return;}
-    if(s.drag){s.drag=false;const sg=s.w>=0?1:-1;s.w=sg*Math.max(Math.abs(s.w),2.6);} // 살짝만 밀어도 관성으로 계속 돈다
+    if(s.drag){s.drag=false;if(d&&d.moved){const sg=s.w>=0?1:-1;s.w=sg*Math.max(Math.abs(s.w),2.6);}return;} // 살짝만 밀어도 관성으로 계속 돈다
+    if(d&&!d.moved) tapAt(d.x,d.y);
   });
-  $('bLine').onclick=()=>{s.mode='one';s.Q=null;s.w=0;s.base=performance.now();say('점 P 하나만 지나는 직선');};
-  $('bTwo').onclick=()=>{s.mode='two';s.Q=a+2.2;s.w=0;say('두 점 P, Q 를 지나는 직선 = 할선 — Q 를 끌어 보자');};
+  $('bTwo').onclick=()=>{if(s.Q==null){s.Q=a+2.2;s.selP=s.selQ=false;}};
+  // 바짝 붙이기: 화면에서 Q 중심이 P 중심과 지름의 85% 거리(살짝 겹쳐 붙음)
+  const touchQ=sg=>{const D=U()*3*.85,X1=pl.X(a),Y1=pl.Y(f(a));let lo=0,hi=1;
+    for(let i=0;i<30;i++){const d=(lo+hi)/2,x=a+sg*d;(Math.hypot(pl.X(x)-X1,pl.Y(f(x))-Y1)<D?lo=d:hi=d);}return a+sg*hi;};
+  $('bTight').onclick=()=>{if(s.Q==null)s.Q=a+2.2;if(s.mode!=='two')link();const sg=s.Q<a?-1:1;s.tight=true;s.anim={t:performance.now(),Q0:s.Q,sg};};
   $('bReset').onclick=()=>go(1);
   let prev=performance.now();
   return now=>{
@@ -201,30 +220,37 @@ function sceneTangent(){
     c.clearRect(0,0,pl.W,pl.H);pl.axes();
     pl.curve(f,pl.v.x0,pl.v.x1);
     const Px=pl.X(a),Py=pl.Y(f(a));
-    let th=null,lineCol=COL.ink,Qdraw=null,Qlab='Q';
+    let th=null,lineCol=COL.ink,merged=false;
+    if(s.tight){const tq=touchQ(s.anim?s.anim.sg:(s.Q<a?-1:1));
+      if(s.anim){const g=ease((now-s.anim.t)/1400);s.Q=s.anim.Q0+(tq-s.anim.Q0)*g;if(g>=1)s.anim=null;}else s.Q=tq;}
     if(s.mode==='one'){
-      if(s.drag){} else if(Math.abs(s.w)>0){s.th+=s.w*dt;s.w*=Math.pow(.985,dt*60/60);} // 마찰 거의 없음
+      if(s.drag){} else if(Math.abs(s.w)>0){s.th+=s.w*dt;s.w*=Math.pow(.985,dt);} // 마찰 거의 없음
       else s.th=Math.atan(df(a))+.9+.55*Math.sin((now-s.base)/430)+.3*Math.sin((now-s.base)/170);
       th=s.th;
-      if(!s.drag&&Math.abs(s.w)>0) say('점 하나로는 직선이 안 정해진다 — 언제 멈출지 모른다');
-    }else if(s.mode==='two'){
-      const dx=s.Q-a;
-      if(Math.abs(dx)<.07){ s.th+=3.2*dt; th=s.th; Qdraw=a; say('Q 가 P 와 겹쳤다 ⇒ 점 하나 ⇒ 직선이 안 정해진다'); }
-      else if(Math.abs(dx)<.4){ const q=a+Math.sign(dx)*.11; th=Math.atan(df(a)); s.th=th; lineCol=COL.y; Qdraw=q; Qlab=dx<0?'P 바로 왼쪽':'P 바로 오른쪽';
-        say('바로 옆 점과 이으면 ⇒ 직선이 하나로 고정 = <b style="color:#fff">접선</b>'); }
-      else { const m=(f(s.Q)-f(a))/dx; th=Math.atan(m); s.th=th; Qdraw=s.Q; say('두 점 P, Q 를 지나는 직선 = 할선 — Q 를 P 쪽으로 끌어 보자'); }
+      if(s.Q!=null) say(s.selP||s.selQ?'나머지 한 점도 톡':'점 P 와 점 Q 를 차례로 톡');
+      else say(Math.abs(s.w)>0?'점 하나로는 직선이 안 정해진다 — 언제 멈출지 모른다':'점 P 하나만 지나는 직선 — 밀어 보자');
+    }else if(s.mode==='none'){ if(s.Q!=null) say('점 P 와 점 Q 를 차례로 톡'); }
+    else if(s.mode==='two'){
+      const dpx=Math.hypot(pl.X(s.Q)-Px,pl.Y(f(s.Q))-Py);
+      if(s.tight&&!s.anim){th=Math.atan(df(a));s.th=th;lineCol=COL.y;
+        say('P 바로 옆 점과 이으면 ⇒ 직선이 하나로 고정 = <b style="color:#fff">접선</b>');}
+      else if(dpx<u*1.2&&!s.anim){merged=true;s.th+=3.2*dt;th=s.th;say('Q 가 P 와 겹쳤다 ⇒ 점 하나 ⇒ 직선이 안 정해진다');}
+      else{const m=(f(s.Q)-f(a))/(s.Q-a);th=Math.atan(m);s.th=th;
+        say(dpx<u*8?'가까울수록 좋다 — 하지만 P 와 같은 점이면 안 된다':'두 점 P, Q 를 지나는 직선 = 할선 — Q 를 끌어 보자');}
     }
-    if(th!=null){ // 화면 좌표에서 기울기를 맞추기 위해 실제 좌표 기울기 사용
-      const m=Math.tan(th),L=20;const x1=a-L,x2=a+L;
-      const ang=Math.atan2(pl.Y(f(a)+m*1)-Py,pl.X(a+1)-Px);const R=Math.hypot(pl.W,pl.H);
+    if(th!=null){
+      const m=Math.tan(th);const ang=Math.atan2(pl.Y(f(a)+m*1)-Py,pl.X(a+1)-Px);const R=Math.hypot(pl.W,pl.H);
       c.strokeStyle=lineCol;c.lineWidth=u*.9;c.lineCap='round';c.beginPath();c.moveTo(Px-R*Math.cos(ang),Py-R*Math.sin(ang));c.lineTo(Px+R*Math.cos(ang),Py+R*Math.sin(ang));c.stroke();
     }
-    // P
     pl.dash(Px,Py,Px,pl.Y(0),COL.ink);
-    pl.dot(a,f(a),'val');pl.text('P',Px-u*2.6,Py-u*3,COL.y,4,'center','middle',true);
-    if(Qdraw!=null&&s.mode==='two'){const merged=Math.abs(Qdraw-a)<1e-9;
-      if(!merged){pl.dot(Qdraw,f(Qdraw),'side');pl.text(Qlab,pl.X(Qdraw)+u*(Qlab==='Q'?2.6:0),pl.Y(f(Qdraw))+u*(Qlab==='Q'?-3:4.5),COL.c,Qlab==='Q'?4:2.8,'center','middle',Qlab==='Q');}
-      else pl.text('Q',Px+u*2.6,Py-u*3,COL.c,4,'center','middle',true);}
+    const ring=(x,y)=>{c.beginPath();c.arc(pl.X(x),pl.Y(y),u*2.6,0,7);c.strokeStyle=COL.ink;c.lineWidth=u*.5;c.stroke();};
+    // Q 먼저, P 를 위에
+    if(s.Q!=null&&!merged){pl.dot(s.Q,f(s.Q),'side');if(s.selQ)ring(s.Q,f(s.Q));
+      const far=!(s.tight&&!s.anim); // 「바로 옆」 이름은 바짝 붙이기 때만
+      pl.text(far?'Q':(s.Q<a?'P 바로 왼쪽':'P 바로 오른쪽'),pl.X(s.Q)+(far?u*2.6:0),pl.Y(f(s.Q))+(far?-u*3:u*4.5),COL.c,far?4:2.8,'center','middle',far);}
+    pl.dot(a,f(a),'val');if(s.selP)ring(a,f(a));
+    pl.text('P',Px-u*2.6,Py-u*3,COL.y,4,'center','middle',true);
+    if(merged)pl.text('Q',Px+u*2.6,Py-u*3,COL.c,4,'center','middle',true);
   };
 }
 
