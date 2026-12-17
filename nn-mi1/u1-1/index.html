@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>극한의 존재 목적</title>
+<style>
+:root{--bg:#000;--ink:#fff;--y:#ffe14a;--c:#5ee0ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;touch-action:none;
+  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:700}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:max(3vmin,env(safe-area-inset-top)) max(3.5vmin,env(safe-area-inset-right)) max(2.6vmin,env(safe-area-inset-bottom)) max(3.5vmin,env(safe-area-inset-left))}
+header{display:flex;align-items:flex-end;gap:3vmin;flex-wrap:wrap}
+.crumb{white-space:nowrap;display:flex;align-items:center;gap:1.4vmin;font-size:2.4vmin;font-weight:800;color:var(--y)}
+.crumb button{font:inherit;color:var(--ink);background:none;border:.4vmin solid var(--ink);border-radius:99px;padding:.3vmin 1.6vmin;cursor:pointer}
+.crumb button.on{color:var(--bg);background:var(--y);border-color:var(--y)}
+h1{margin:1.6vmin 0 0;font-size:5.2vmin;font-weight:900;letter-spacing:-.02em;word-break:keep-all}
+#pills{margin-left:auto;display:flex;gap:1.2vmin;flex-wrap:nowrap}
+#pills button{white-space:nowrap;font:inherit;font-size:2.5vmin;font-weight:800;color:var(--ink);background:none;border:.4vmin solid var(--ink);border-radius:1.2vmin;padding:1.2vmin 2vmin;cursor:pointer}
+#pills button:active,#pills button.on{background:var(--y);color:var(--bg);border-color:var(--y)}
+#say{min-height:5.5vmin;margin-top:1.4vmin;font-size:3.3vmin;color:var(--y)}
+#body{flex:1;min-height:0;display:grid;gap:2.4vmin;margin-top:1vmin}
+#body.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.panel{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
+.panel .cap{font-size:2.9vmin;min-height:8vmin;text-align:center;line-height:1.35;color:var(--y);word-break:keep-all}
+.panel .cap .nm{color:var(--ink)}
+.panel .box{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+@media (orientation:portrait){
+  h1{font-size:6.2vmin} .crumb{font-size:3.2vmin}
+  #pills{margin-left:0;width:100%} #pills button{flex:1;font-size:3.5vmin;padding:1.8vmin 1vmin}
+  #say{font-size:4vmin;min-height:7vmin}
+  #body.three{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));gap:1.4vmin}
+  .panel{flex-direction:row;align-items:center} .panel .cap{order:2;width:30%;font-size:3.6vmin;min-height:0} .panel .box{align-self:stretch}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <div class="crumb">NN 미적분Ⅰ · 극한의 존재 목적<button data-s="0">① 연속</button><button data-s="1">② 접선</button></div>
+      <h1 id="title"></h1>
+    </div>
+    <div id="pills"></div>
+  </header>
+  <div id="say"></div>
+  <div id="body"></div>
+</div>
+<script>
+"use strict";
+const COL={ink:'#ffffff',y:'#ffe14a',c:'#5ee0ff',bg:'#000000'};
+const U=()=>Math.min(innerWidth,innerHeight)/100;
+const fm=v=>{if(Math.abs(v)<1e-9)v=0; return String(Math.round(v*100)/100).replace('-','−');};
+const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
+const $=id=>document.getElementById(id);
+
+/* ---------- 좌표 평면 하나 ---------- */
+class Plot{
+  constructor(box,view){this.box=box;this.v=view;this.cv=document.createElement('canvas');box.appendChild(this.cv);this.ctx=this.cv.getContext('2d');this.resize();
+    if(window.ResizeObserver) new ResizeObserver(()=>this.resize()).observe(box);}
+  resize(){const r=this.box.getBoundingClientRect(),d=devicePixelRatio||1;this.W=r.width;this.H=r.height;this.cv.width=this.W*d;this.cv.height=this.H*d;this.ctx.setTransform(d,0,0,d,0,0);
+    const u=U();this.m={l:u*4.5,r:u*3.5,t:u*3,b:u*4.5};}
+  X(x){const v=this.v;return this.m.l+(x-v.x0)/(v.x1-v.x0)*(this.W-this.m.l-this.m.r);}
+  Y(y){const v=this.v;return this.m.t+(v.y1-y)/(v.y1-v.y0)*(this.H-this.m.t-this.m.b);}
+  iX(p){const v=this.v;return v.x0+(p-this.m.l)/(this.W-this.m.l-this.m.r)*(v.x1-v.x0);}
+  axes(){const c=this.ctx,u=U(),ox=this.X(0),oy=this.Y(0);c.strokeStyle=COL.ink;c.lineWidth=u*.5;c.lineCap='round';
+    c.beginPath();c.moveTo(this.m.l*.4,oy);c.lineTo(this.W-u*.8,oy);c.stroke();arrow(c,this.W-u*3,oy,this.W-u*.8,oy,COL.ink,u*2);
+    c.beginPath();c.moveTo(ox,this.H-this.m.b*.4);c.lineTo(ox,u*.8);c.stroke();arrow(c,ox,u*3,ox,u*.8,COL.ink,u*2);
+    c.fillStyle=COL.ink;c.font=`bold ${u*3}px "Times New Roman",serif`;c.textAlign='right';c.textBaseline='top';c.fillText('O',ox-u*.7,oy+u*.6);
+    c.font=`italic bold ${u*3.2}px "Times New Roman",serif`;c.textAlign='left';c.textBaseline='bottom';c.fillText('x',this.W-u*2.6,oy-u*.8);c.fillText('y',ox+u*1,u*3.4);}
+  curve(fn,a,b,lw,col){const c=this.ctx,n=Math.max(30,Math.ceil((this.X(b)-this.X(a))/2));c.beginPath();
+    for(let i=0;i<=n;i++){const x=a+(b-a)*i/n,py=Math.max(-9e3,Math.min(9e3,this.Y(fn(x))));i?c.lineTo(this.X(x),py):c.moveTo(this.X(x),py);}
+    c.strokeStyle=col||COL.ink;c.lineWidth=lw||U()*1.1;c.lineJoin=c.lineCap='round';c.stroke();}
+  dot(x,y,kind){const c=this.ctx,u=U(),px=this.X(x),py=this.Y(y);c.beginPath();
+    if(kind==='hole'){c.arc(px,py,u*1.3,0,7);c.fillStyle=COL.bg;c.fill();c.strokeStyle=COL.ink;c.lineWidth=u*.6;c.stroke();}
+    else{c.arc(px,py,u*(kind==='val'?1.5:1.7),0,7);c.fillStyle=kind==='val'?COL.y:COL.c;c.fill();if(kind!=='val'){c.strokeStyle=COL.bg;c.lineWidth=u*.4;c.stroke();}}}
+  dash(x1,y1,x2,y2,col){const c=this.ctx,u=U();c.setLineDash([u*1,u*.9]);c.strokeStyle=col;c.lineWidth=u*.45;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();c.setLineDash([]);}
+  text(s,px,py,col,size,al,bl,italic){const c=this.ctx,u=U();c.font=`${italic?'italic ':''}bold ${u*(size||3)}px "Times New Roman",serif`;c.textAlign=al||'center';c.textBaseline=bl||'middle';
+    c.lineWidth=u*1;c.strokeStyle=COL.bg;c.strokeText(s,px,py);c.fillStyle=col;c.fillText(s,px,py);}
+}
+function arrow(c,x1,y1,x2,y2,col,L){const a=Math.atan2(y2-y1,x2-x1);c.beginPath();c.moveTo(x2,y2);c.lineTo(x2-L*Math.cos(a-.42),y2-L*Math.sin(a-.42));
+  c.moveTo(x2,y2);c.lineTo(x2-L*Math.cos(a+.42),y2-L*Math.sin(a+.42));c.strokeStyle=col;c.stroke();}
+
+/* 손가락·펜·마우스 공통 끌기 */
+function bindDrag(el,down,move,up){
+  let act=false;const pos=(cx,cy)=>{const r=el.getBoundingClientRect();return [cx-r.left,cy-r.top];};
+  el.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];act=true;down(...pos(t.clientX,t.clientY));},{passive:false});
+  el.addEventListener('touchmove',e=>{e.preventDefault();if(!act)return;const t=e.changedTouches[0];move(...pos(t.clientX,t.clientY));},{passive:false});
+  el.addEventListener('touchend',e=>{e.preventDefault();if(act){act=false;up();}},{passive:false});
+  el.addEventListener('mousedown',e=>{act=true;down(...pos(e.clientX,e.clientY));});
+  addEventListener('mousemove',e=>{if(act)move(...pos(e.clientX,e.clientY));});
+  addEventListener('mouseup',()=>{if(act){act=false;up();}});
+}
+
+/* ================= 장면 ① 연속 판단 ================= */
+const sig=(k,lo,hi)=>x=>lo+(hi-lo)/(1+Math.exp(k*(x-1)));
+const PANELS=[
+  {nm:'① <i>y</i> = <i>f</i>(<i>x</i>)', pieces:[{a:.05,b:2.5,f:sig(3.2,.3,1.7)}], val:1, holes:[],
+   judge:'세 점이 다 1 로 몰렸다<br>⇒ 연속'},
+  {nm:'② <i>y</i> = <i>g</i>(<i>x</i>)', pieces:[{a:.05,b:2.5,f:sig(4,.35,1.65)}], val:2, holes:[[1,1]],
+   judge:'두 점만 1 로 몰렸다<br>⇒ 극한값 1, 함숫값 2'},
+  {nm:'③ <i>y</i> = <i>h</i>(<i>x</i>)', pieces:[{a:.3,b:1,f:x=>x+2},{a:1,b:2.5,f:x=>x}], val:2, holes:[[1,3],[1,1]],
+   judge:'두 점이 3 과 1 로 갈렸다<br>⇒ 극한값 없음'},
+];
+const NEAR=.06;
+function fAt(P,x){for(const p of P.pieces){if(x<1?(x>=p.a&&x<p.b):(x>p.a&&x<=p.b))return p.f(x);}return NaN;}
+function sceneContinuity(){
+  $('title').textContent='이 세 곡선, 이어져 있을까?';
+  $('pills').innerHTML='<button id="bTight">바짝 붙이기</button><button id="bReset">처음부터</button>';
+  $('say').textContent='가운데(x = 1)를 톡 → 함숫값 · 왼쪽·오른쪽을 톡 → 점을 끌어 옮긴다';
+  const body=$('body');body.className='three';body.innerHTML='';
+  const st=PANELS.map(P=>{
+    const el=document.createElement('div');el.className='panel';el.innerHTML=`<div class="box"></div><div class="cap"><span class="nm">${P.nm}</span></div>`;body.appendChild(el);
+    const pl=new Plot(el.querySelector('.box'),{x0:-.25,x1:2.55,y0:-.35,y1:3.75});
+    const s={P,pl,cap:el.querySelector('.cap'),val:false,L:null,R:null,drag:null,anim:null};
+    const lo=Math.max(.08,P.pieces[0].a+.02);
+    const setSide=(side,x)=>{if(side==='L')s.L=Math.max(lo,Math.min(1-.025,x));else s.R=Math.max(1+.025,Math.min(2.45,x));};
+    bindDrag(pl.cv,(px,py)=>{
+      s.anim=null;const u=U();
+      for(const side of ['L','R']){const x=s[side];if(x!=null&&Math.hypot(pl.X(x)-px,pl.Y(fAt(P,x))-py)<u*5){s.drag=side;return;}}
+      const x=pl.iX(px);
+      if(Math.abs(x-1)<.14){s.val=!s.val;return;}
+      s.drag=x<1?'L':'R';setSide(s.drag,x);
+    },(px)=>{if(s.drag)setSide(s.drag,pl.iX(px));},()=>{s.drag=null;});
+    s.setSide=setSide;return s;});
+  $('bTight').onclick=()=>{const now=performance.now();st.forEach(s=>{s.val=true;if(s.L==null)s.L=.45;if(s.R==null)s.R=1.6;s.anim={t:now,L0:s.L,R0:s.R};});};
+  $('bReset').onclick=()=>sceneContinuity();
+  return now=>{
+    for(const s of st){
+      const {P,pl}=s,c=pl.ctx,u=U();
+      if(s.anim){const g=ease((now-s.anim.t)/1300);s.L=s.anim.L0+(1-.025-s.anim.L0)*g;s.R=s.anim.R0+(1+.025-s.anim.R0)*g;if(g>=1)s.anim=null;}
+      c.clearRect(0,0,pl.W,pl.H);pl.axes();
+      // 눈금
+      pl.text('1',pl.X(1),pl.Y(0)+u*2.4,COL.ink,3);
+      for(const k of [1,2,3]){c.strokeStyle=COL.ink;c.lineWidth=u*.45;c.beginPath();c.moveTo(pl.X(0)-u*.8,pl.Y(k));c.lineTo(pl.X(0)+u*.8,pl.Y(k));c.stroke();pl.text(String(k),pl.X(0)-u*1.6,pl.Y(k),COL.ink,3,'right');}
+      // 곡선
+      for(const p of P.pieces) pl.curve(p.f,p.a,p.b-(p.b===1?.001:0));
+      for(const h of P.holes) pl.dot(h[0],h[1],'hole');
+      // 세 점과 몰림 표시
+      const shown=[];
+      if(s.val) shown.push({x:1,y:P.val,k:'val'});
+      if(s.L!=null) shown.push({x:s.L,y:fAt(P,s.L),k:'L'});
+      if(s.R!=null) shown.push({x:s.R,y:fAt(P,s.R),k:'R'});
+      for(const q of shown){const col=q.k==='val'?COL.y:COL.c;pl.dash(pl.X(q.x),pl.Y(q.y),pl.X(0),pl.Y(q.y),col);pl.dash(pl.X(q.x),pl.Y(q.y),pl.X(q.x),pl.Y(0),col);}
+      if(shown.length>=2){ // x 축·y 축 위에 세 점이 퍼진 폭
+        const xs=shown.map(q=>q.x),ys=shown.map(q=>q.y);c.lineCap='round';
+        c.strokeStyle=COL.c;c.lineWidth=u*1.2;
+        c.beginPath();c.moveTo(pl.X(Math.min(...xs)),pl.Y(0)+u*1.2);c.lineTo(pl.X(Math.max(...xs)),pl.Y(0)+u*1.2);c.stroke();
+        c.beginPath();c.moveTo(pl.X(0)-u*.2,pl.Y(Math.min(...ys)));c.lineTo(pl.X(0)-u*.2,pl.Y(Math.max(...ys)));c.stroke();}
+      shown.sort((p,q)=>(p.k==='val')-(q.k==='val')); // 함숫값 점은 맨 위에
+      for(const q of shown){pl.dot(q.x,q.y,q.k==='val'?'val':'side');
+        if(q.k!=='val'){const close=Math.abs(q.x-1)<=NEAR+1e-9;pl.text(close?(q.k==='L'?'1−':'1+'):fm(q.x),pl.X(q.x)+(close?(q.k==='L'?-u*2.2:u*2.2):0),pl.Y(0)+u*4.6,COL.c,2.8);}}
+      const done=s.val&&s.L!=null&&s.R!=null&&1-s.L<=NEAR+1e-9&&s.R-1<=NEAR+1e-9;
+      const html=`<span class="nm">${P.nm}</span>`+(done?`<br>${P.judge}`:'');
+      if(s.cap._h!==html){s.cap.innerHTML=html;s.cap._h=html;}
+    }
+  };
+}
+
+/* ================= 장면 ② 접선 ================= */
+function sceneTangent(){
+  $('title').textContent='점 P 에서 접선, 어떻게 그을까?';
+  $('pills').innerHTML='<button id="bLine">직선 긋기</button><button id="bTwo">점 하나 더</button><button id="bReset">처음부터</button>';
+  const say=t=>{if($('say')._t!==t){$('say').innerHTML=t;$('say')._t=t;}};
+  say('곡선 위의 점 P');
+  const body=$('body');body.className='';body.innerHTML='<div class="panel"><div class="box"></div></div>';
+  const f=x=>.1*x*x*x-.3*x*x-.5*x+2, df=x=>.3*x*x-.6*x-.5, a=1;
+  const pl=new Plot(body.querySelector('.box'),{x0:-3,x1:4.6,y0:-2.6,y1:3.8});
+  const s={mode:'none',th:Math.atan(df(a))+.9,w:0,drag:false,last:null,base:0,Q:null,qDrag:false,state:''};
+  const angleTo=(px,py)=>Math.atan2(-(py-pl.Y(f(a))),px-pl.X(a));
+  bindDrag(pl.cv,(px,py)=>{
+    const u=U();
+    if(s.mode==='two'){ if(Math.hypot(pl.X(s.Q)-px,pl.Y(f(s.Q))-py)<u*7||true){s.qDrag=true;s.Q=Math.max(-2.8,Math.min(4.4,pl.iX(px)));} return; }
+    if(s.mode==='one'){s.drag=true;s.w=0;s.last={t:performance.now(),a:angleTo(px,py)};}
+  },(px,py)=>{
+    if(s.qDrag){s.Q=Math.max(-2.8,Math.min(4.4,pl.iX(px)));return;}
+    if(s.drag){const now=performance.now(),an=angleTo(px,py);let d=an-s.last.a;while(d>Math.PI/2)d-=Math.PI;while(d<-Math.PI/2)d+=Math.PI;
+      s.th+=d;const dt=Math.max(1,now-s.last.t)/1000;s.w=.6*s.w+.4*(d/dt);s.last={t:now,a:an};}
+  },()=>{
+    if(s.qDrag){s.qDrag=false;return;}
+    if(s.drag){s.drag=false;const sg=s.w>=0?1:-1;s.w=sg*Math.max(Math.abs(s.w),2.6);} // 살짝만 밀어도 관성으로 계속 돈다
+  });
+  $('bLine').onclick=()=>{s.mode='one';s.Q=null;s.w=0;s.base=performance.now();say('점 P 하나만 지나는 직선');};
+  $('bTwo').onclick=()=>{s.mode='two';s.Q=a+2.2;s.w=0;say('두 점 P, Q 를 지나는 직선 = 할선 — Q 를 끌어 보자');};
+  $('bReset').onclick=()=>sceneTangent();
+  let prev=performance.now();
+  return now=>{
+    const dt=Math.min(.05,(now-prev)/1000);prev=now;const c=pl.ctx,u=U();
+    c.clearRect(0,0,pl.W,pl.H);pl.axes();
+    pl.curve(f,pl.v.x0,pl.v.x1);
+    const Px=pl.X(a),Py=pl.Y(f(a));
+    let th=null,lineCol=COL.ink,Qdraw=null,Qlab='Q';
+    if(s.mode==='one'){
+      if(s.drag){} else if(Math.abs(s.w)>0){s.th+=s.w*dt;s.w*=Math.pow(.985,dt*60/60);} // 마찰 거의 없음
+      else s.th=Math.atan(df(a))+.9+.55*Math.sin((now-s.base)/430)+.3*Math.sin((now-s.base)/170);
+      th=s.th;
+      if(!s.drag&&Math.abs(s.w)>0) say('점 하나로는 직선이 안 정해진다 — 언제 멈출지 모른다');
+    }else if(s.mode==='two'){
+      const dx=s.Q-a;
+      if(Math.abs(dx)<.07){ s.th+=3.2*dt; th=s.th; Qdraw=a; say('Q 가 P 와 겹쳤다 ⇒ 점 하나 ⇒ 직선이 안 정해진다'); }
+      else if(Math.abs(dx)<.4){ const q=a+Math.sign(dx)*.11; th=Math.atan(df(a)); s.th=th; lineCol=COL.y; Qdraw=q; Qlab=dx<0?'P 바로 왼쪽':'P 바로 오른쪽';
+        say('바로 옆 점과 이으면 ⇒ 직선이 하나로 고정 = <b style="color:#fff">접선</b>'); }
+      else { const m=(f(s.Q)-f(a))/dx; th=Math.atan(m); s.th=th; Qdraw=s.Q; say('두 점 P, Q 를 지나는 직선 = 할선 — Q 를 P 쪽으로 끌어 보자'); }
+    }
+    if(th!=null){ // 화면 좌표에서 기울기를 맞추기 위해 실제 좌표 기울기 사용
+      const m=Math.tan(th),L=20;const x1=a-L,x2=a+L;
+      const ang=Math.atan2(pl.Y(f(a)+m*1)-Py,pl.X(a+1)-Px);const R=Math.hypot(pl.W,pl.H);
+      c.strokeStyle=lineCol;c.lineWidth=u*.9;c.lineCap='round';c.beginPath();c.moveTo(Px-R*Math.cos(ang),Py-R*Math.sin(ang));c.lineTo(Px+R*Math.cos(ang),Py+R*Math.sin(ang));c.stroke();
+    }
+    // P
+    pl.dash(Px,Py,Px,pl.Y(0),COL.ink);
+    pl.dot(a,f(a),'val');pl.text('P',Px-u*2.6,Py-u*3,COL.y,4,'center','middle',true);
+    if(Qdraw!=null&&s.mode==='two'){const merged=Math.abs(Qdraw-a)<1e-9;
+      if(!merged){pl.dot(Qdraw,f(Qdraw),'side');pl.text(Qlab,pl.X(Qdraw)+u*(Qlab==='Q'?2.6:0),pl.Y(f(Qdraw))+u*(Qlab==='Q'?-3:4.5),COL.c,Qlab==='Q'?4:2.8,'center','middle',Qlab==='Q');}
+      else pl.text('Q',Px+u*2.6,Py-u*3,COL.c,4,'center','middle',true);}
+  };
+}
+
+/* ---------- 장면 전환·루프 ---------- */
+let draw=null;
+function go(i){document.querySelectorAll('.crumb button').forEach(b=>b.classList.toggle('on',+b.dataset.s===i));draw=i?sceneTangent():sceneContinuity();}
+document.querySelectorAll('.crumb button').forEach(b=>b.onclick=()=>go(+b.dataset.s));
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(0);});
+document.addEventListener('click',e=>{if(e.target.tagName==='BUTTON')e.target.blur();});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+addEventListener('error',e=>{$('say').textContent='오류: '+e.message+' ('+e.lineno+'줄)';});
+function loop(now){if(draw)draw(now);requestAnimationFrame(loop);}
+go(0);requestAnimationFrame(loop);
+</script>
+</body>
+</html>
