@@ -35,7 +35,9 @@ h1{margin:calc(1*var(--u)) 0 0;font-size:calc(4.6*var(--u));font-weight:900;lett
 .panel.solo{width:100%;max-width:calc(95*var(--u));margin:0 auto} /* 너무 납작한 그림 X */
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 /* 칠판 투사(가로): 기기 화면 전체를 쓴다(HDMI 미러링이면 아이패드 화면 모양 그대로 투사). 아래 1/3 은 비운다 — 뒷자리에서 가려 안 보이는 곳 */
-@media (orientation:landscape){#app{inset:auto;left:var(--sx);top:var(--sy);width:var(--sw);height:calc(var(--sh)*2/3)}}
+@media (orientation:landscape){#app{inset:auto;left:var(--sx);top:var(--sy);width:var(--sw);height:calc(var(--sh)*2/3)}
+  /* 가로 핸드폰: 가운데 아이패드 비율 틀 — 노치는 양옆 띠에 들어가므로 좌우 안전 여백 대신 기본 여백 */
+  html.framed #app{padding-left:calc(3.5*var(--u));padding-right:calc(3.5*var(--u))}}
 @media (orientation:portrait){
   h1{font-size:calc(6.2*var(--u))} .crumb{font-size:calc(3.2*var(--u))}
   #pills{margin-left:0;width:100%} #pills button{flex:1;font-size:calc(3.5*var(--u));padding:calc(1.8*var(--u)) calc(1*var(--u))}
@@ -67,9 +69,12 @@ function setDark(on){Object.assign(COL,on?PAL.dark:PAL.light);const r=document.d
   document.querySelector('meta[name=theme-color]').content=COL.bg;try{localStorage.setItem('labDark',on?'1':'0');}catch(e){}}
 setDark((()=>{try{return localStorage.getItem('labDark')==='1';}catch(e){return false;}})());
 let _u=1;const U=()=>_u;
-function fit(){ // 가로: 16:10 화면틀을 기기에 꽉 맞춘다 · 세로(핸드폰): 화면 전체
+const PAD=1.44; // 선생님 아이패드 가로 비율(1180×820)
+function fit(){ // 가로: 화면 전체 · 가로 핸드폰처럼 길쭉하면 가운데 아이패드 비율 틀(칠판 투사와 같은 배치), 양옆 띠는 바탕색 · 세로(핸드폰): 화면 전체
   const W=innerWidth,H=innerHeight,r=document.documentElement.style;
-  if(W>=H){const sw=W,sh=H;_u=Math.min(sw,sh*1.45)/145;
+  const framed=W>=H&&W/H>1.45&&H<600; // 가로 핸드폰만(노트북·아이패드는 화면 전체)
+  document.documentElement.classList.toggle('framed',framed);
+  if(W>=H){const sw=framed?Math.round(H*PAD):W,sh=H;_u=Math.min(sw,sh*1.45)/145;
     r.setProperty('--sw',sw+'px');r.setProperty('--sh',sh+'px');r.setProperty('--sx',(W-sw)/2+'px');r.setProperty('--sy',(H-sh)/2+'px');}
   else _u=Math.min(W,H)/100;
   r.setProperty('--u',_u+'px');}
