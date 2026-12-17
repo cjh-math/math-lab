@@ -81,7 +81,7 @@ class Plot{
   dot(x,y,kind){const c=this.ctx,u=U(),px=this.X(x),py=this.Y(y);c.beginPath();
     if(kind==='hole'){c.arc(px,py,u*1.3,0,7);c.fillStyle=COL.bg;c.fill();c.strokeStyle=COL.ink;c.lineWidth=u*.6;c.stroke();}
     else if(kind==='def'){c.arc(px,py,u*1.5,0,7);c.fillStyle=COL.ink;c.fill();}
-    else{c.arc(px,py,u*1.5,0,7);c.fillStyle=kind==='val'?COL.y:COL.c;c.fill();if(kind!=='val'){c.strokeStyle=COL.bg;c.lineWidth=u*.4;c.stroke();}}}
+    else{c.arc(px,py,u*1.5,0,7);c.fillStyle=kind==='val'?COL.y:COL.c;c.fill();if(kind!=='val'){c.strokeStyle=COL.bg;c.lineWidth=u*.5;c.stroke();}}}
   dash(x1,y1,x2,y2,col){const c=this.ctx,u=U();c.setLineDash([u*1,u*.9]);c.strokeStyle=col;c.lineWidth=u*.45;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();c.setLineDash([]);}
   text(s,px,py,col,size,al,bl,italic){const c=this.ctx,u=U();c.font=`${italic?'italic ':''}bold ${u*(size||3)}px "Times New Roman",serif`;c.textAlign=al||'center';c.textBaseline=bl||'middle';
     c.lineWidth=u*1;c.strokeStyle=COL.bg;c.strokeText(s,px,py);c.fillStyle=col;c.fillText(s,px,py);}
@@ -110,7 +110,9 @@ const PANELS=[
   {nm:'③ <i>y</i> = <i>h</i>(<i>x</i>)', pieces:[{a:.15,b:1,f:x=>1.6*x+1.4},{a:1,b:2.5,f:x=>x}], val:2, holes:[[1,3],[1,1]],
    judge:'두 점이 3 과 1 로 갈렸다<br>⇒ 극한값 없음'},
 ];
-const touch=pl=>U()*3.1/((pl.W-pl.m.l-pl.m.r)/(pl.v.x1-pl.v.x0)); // 두 점이 겹치지 않고 딱 닿는 x 간격
+// 화면에서 중심 사이 거리 = 지름의 85%(살짝 겹쳐 붙고, 테두리로 세 점이 갈려 보인다)
+const touch=(pl,P,sg)=>{const u=U(),D=u*3*.85,ex=1+sg*1e-6,X1=pl.X(1),Y1=pl.Y(fAt(P,ex));let lo=0,hi=.5;
+  for(let i=0;i<30;i++){const d=(lo+hi)/2,x=1+sg*d;(Math.hypot(pl.X(x)-X1,pl.Y(fAt(P,x))-Y1)<D?lo=d:hi=d);}return hi;};
 function fAt(P,x){for(const p of P.pieces){if(x<1?(x>=p.a&&x<p.b):(x>p.a&&x<=p.b))return p.f(x);}return NaN;}
 function sceneContinuity(){
   $('title').textContent='이 세 곡선, 이어져 있을까?';
@@ -137,7 +139,7 @@ function sceneContinuity(){
   return now=>{
     for(const s of st){
       const {P,pl}=s,c=pl.ctx,u=U();
-      if(s.tight){const d=touch(pl),g=s.anim?ease((now-s.anim.t)/1300):1;const L0=s.anim?s.anim.L0:1-d,R0=s.anim?s.anim.R0:1+d;s.L=L0+(1-d-L0)*g;s.R=R0+(1+d-R0)*g;if(g>=1)s.anim=null;}
+      if(s.tight){const dL=touch(pl,P,-1),dR=touch(pl,P,1),g=s.anim?ease((now-s.anim.t)/1300):1;const L0=s.anim?s.anim.L0:1-dL,R0=s.anim?s.anim.R0:1+dR;s.L=L0+(1-dL-L0)*g;s.R=R0+(1+dR-R0)*g;if(g>=1)s.anim=null;}
       c.clearRect(0,0,pl.W,pl.H);pl.axes();
       // 눈금
       pl.text('1',pl.X(1),pl.Y(0)+u*2.4,COL.ink,3);
