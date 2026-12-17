@@ -264,7 +264,11 @@ function sceneTangent(){
       const m=Math.tan(th);const ang=Math.atan2(pl.Y(f(a)+m*1)-Py,pl.X(a+1)-Px);const R=Math.hypot(pl.W,pl.H);
       c.strokeStyle=lineCol;c.lineWidth=u*.9;c.lineCap='round';c.beginPath();c.moveTo(Px-R*Math.cos(ang),Py-R*Math.sin(ang));c.lineTo(Px+R*Math.cos(ang),Py+R*Math.sin(ang));c.stroke();
     }
-    pl.dash(Px,Py,Px,pl.Y(0),COL.ink);
+    const tq=s.tight&&s.Q!=null&&!merged;
+    pl.dash(Px,Py,Px,pl.Y(0),tq?COL.y:COL.ink);
+    if(tq){ // 바짝 붙이기: P·Q 에서 x 축·y 축으로 점선 수선
+      pl.dash(Px,Py,pl.X(0),Py,COL.y);
+      const Qx=pl.X(s.Q),Qy=pl.Y(f(s.Q));pl.dash(Qx,Qy,Qx,pl.Y(0),COL.c);pl.dash(Qx,Qy,pl.X(0),Qy,COL.c);}
     const ring=(x,y)=>{c.beginPath();c.arc(pl.X(x),pl.Y(y),u*2.6,0,7);c.strokeStyle=COL.ink;c.lineWidth=u*.5;c.stroke();};
     // Q 먼저, P 를 위에
     if(s.Q!=null&&!merged){pl.dot(s.Q,f(s.Q),'side');if(s.selQ)ring(s.Q,f(s.Q));
