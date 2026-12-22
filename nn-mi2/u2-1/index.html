@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ffffff">
+<title>일반항이 0 으로 가면 급수는?</title>
+<style>
+/* 흰 바탕·검은 글씨. ◐ = 검은 화면(칠판 투사) */
+:root{--bg:#fff;--ink:#000;--y:#0047c2;--c:#b34700;--u:1vmin}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;touch-action:none;
+  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:700}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:max(calc(3*var(--u)),env(safe-area-inset-top)) max(calc(3.5*var(--u)),env(safe-area-inset-right)) max(calc(2*var(--u)),env(safe-area-inset-bottom)) max(calc(3.5*var(--u)),env(safe-area-inset-left))}
+header{display:flex;align-items:flex-end;gap:calc(3*var(--u));flex-wrap:wrap}
+.crumb{white-space:nowrap;display:flex;align-items:center;gap:calc(1.4*var(--u));font-size:calc(2.4*var(--u));font-weight:800;color:var(--y)}
+.crumb button{font:inherit;color:var(--ink);background:none;border:calc(.4*var(--u)) solid var(--ink);border-radius:99px;padding:calc(.3*var(--u)) calc(1.6*var(--u));cursor:pointer}
+h1{margin:calc(1*var(--u)) 0 0;font-size:calc(4.6*var(--u));font-weight:900;letter-spacing:-.02em;word-break:keep-all}
+#pills{margin-left:auto;display:flex;gap:calc(1.2*var(--u));flex-wrap:nowrap}
+#pills button,.opts button{white-space:nowrap;font:inherit;font-size:calc(2.5*var(--u));font-weight:800;color:var(--ink);background:none;border:calc(.4*var(--u)) solid var(--ink);border-radius:calc(1.2*var(--u));padding:calc(1.2*var(--u)) calc(2*var(--u));cursor:pointer}
+#pills button:active,.opts button:active,.opts button.on{background:var(--y);color:var(--bg);border-color:var(--y)}
+.opts{display:flex;gap:calc(1*var(--u));margin-bottom:calc(1.6*var(--u))}
+.opts button{padding:calc(.7*var(--u)) calc(1.3*var(--u))}
+#say{min-height:calc(4.4*var(--u));margin-top:calc(.8*var(--u));font-size:calc(2.9*var(--u));color:var(--y);word-break:keep-all}
+#body{flex:1;min-height:0;display:grid;gap:calc(2.4*var(--u));margin-top:calc(.6*var(--u));grid-template-columns:minmax(0,1fr) calc(43*var(--u))}
+#body.wide{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:calc(.6*var(--u))}
+#box{position:relative;min-width:0;min-height:0}
+#note{font-size:calc(2.8*var(--u));line-height:1.5;word-break:keep-all;min-width:0}
+#note .ln{margin:0 0 calc(.7*var(--u))}
+#note .hide{visibility:hidden}
+.star{display:block;border:calc(.45*var(--u)) solid var(--y);border-radius:calc(1.4*var(--u));padding:calc(.8*var(--u)) calc(1.5*var(--u));margin-top:calc(1*var(--u));color:var(--ink);line-height:1.42}
+.star::before{content:"★ ";color:var(--y)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:calc(2.4*var(--u))} .two>div{text-align:center}
+.m{font-family:"Times New Roman",serif;font-size:1.1em;white-space:nowrap}
+.m sup,.m sub{font-size:.68em;line-height:0}
+.fr{display:inline-block;vertical-align:middle;text-align:center;line-height:1.15;margin:0 .15em}
+.fr>span{display:block;padding:0 .2em}.fr>span:first-child{border-bottom:.09em solid currentColor}
+.lim{display:inline-block;vertical-align:middle;text-align:center;line-height:1;margin-right:.2em}.lim>span{display:block}.lim>span:last-child{font-size:.62em}
+.y{color:var(--y)}.c{color:var(--c)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* 칠판 투사(가로): 화면 전체, 아래 1/3 은 비운다 */
+@media (orientation:landscape){#app{inset:auto;left:var(--sx);top:var(--sy);width:var(--sw);height:calc(var(--sh)*2/3)}
+  html.framed #app{padding-left:calc(3.5*var(--u));padding-right:calc(3.5*var(--u))}}
+@media (orientation:portrait){
+  h1{font-size:calc(6.2*var(--u))} .crumb{font-size:calc(3.2*var(--u))}
+  #pills{margin-left:0;width:100%} #pills button{flex:1;font-size:calc(3.5*var(--u));padding:calc(1.8*var(--u)) calc(1*var(--u))}
+  .opts button{flex:1;font-size:calc(3.5*var(--u));padding:calc(1.2*var(--u)) calc(.6*var(--u))}
+  #say{font-size:calc(4*var(--u));min-height:calc(11*var(--u))}
+  #body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  #note{font-size:calc(4*var(--u));min-height:calc(66*var(--u))}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <div class="crumb">NN 미적분Ⅱ · 2단원 급수<button id="bDark" title="칠판용 검은 화면">◐</button></div>
+      <h1>더하는 항이 0 으로 가면, 급수는 수렴할까?</h1>
+    </div>
+    <div id="pills"><button id="b1">결론</button><button id="b0">처음부터</button></div>
+  </header>
+  <div id="say"></div>
+  <div id="body"><div id="box"></div><div id="note"></div></div>
+</div>
+<script>
+"use strict";
+const PAL={light:{ink:'#000000',y:'#0047c2',c:'#b34700',bg:'#ffffff'},dark:{ink:'#ffffff',y:'#ffb83d',c:'#4cb8ff',bg:'#000000'}};
+const COL={...PAL.light};
+function setDark(on){Object.assign(COL,on?PAL.dark:PAL.light);const r=document.documentElement.style;
+  r.setProperty('--bg',COL.bg);r.setProperty('--ink',COL.ink);r.setProperty('--y',COL.y);r.setProperty('--c',COL.c);
+  document.querySelector('meta[name=theme-color]').content=COL.bg;try{localStorage.setItem('labDark',on?'1':'0');}catch(e){}}
+setDark((()=>{try{return localStorage.getItem('labDark')==='1';}catch(e){return false;}})());
+let _u=1,PORT=false;
+function fit(){ // 가로: 화면 전체 · 가로 핸드폰: 가운데 아이패드 비율 틀 · 세로 핸드폰: 화면 전체
+  const W=innerWidth,H=innerHeight,r=document.documentElement.style;PORT=W<H;
+  const framed=W>=H&&W/H>1.45&&H<600;document.documentElement.classList.toggle('framed',framed);
+  if(W>=H){const sw=framed?Math.round(H*1.44):W,sh=H;_u=Math.min(sw,sh*1.45)/145;
+    r.setProperty('--sw',sw+'px');r.setProperty('--sh',sh+'px');r.setProperty('--sx',(W-sw)/2+'px');r.setProperty('--sy',(H-sh)/2+'px');}
+  else _u=Math.min(W,H)/100;
+  r.setProperty('--u',_u+'px');}
+fit();addEventListener('resize',fit);
+const U=()=>PORT?_u*1.25:_u; // 그림 안 글자·선 단위
+const $=id=>document.getElementById(id);
+const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const setH=(el,h)=>{if(el._h!==h){el.innerHTML=h;el._h=h;}};
+const say=h=>setH($('say'),h), note=h=>setH($('note'),h);
+/* ---- 수식 글자: 소문자·그리스 = 이탤릭, 대문자(점 이름)·숫자 = 로만 ---- */
+const TK=/(sin|cos|tan|log|ln|lim)|_\{([^}]*)\}|_(.)|\^\{([^}]*)\}|\^(.)|(S(?=_)|[a-zα-ω])|([^a-zα-ω_^S]+|S)/g;
+function toks(s){const o=[];for(const m of s.matchAll(TK)){if(m[1])o.push({t:m[1]});else if(m[2]||m[3])toks(m[2]||m[3]).forEach(q=>o.push({...q,k:'b'}));
+  else if(m[4]||m[5])toks(m[4]||m[5]).forEach(q=>o.push({...q,k:'p'}));else if(m[6])o.push({t:m[6],i:1});else o.push({t:m[7]});}return o;}
+const M=s=>'<span class="m">'+toks(s).map(q=>{let h=q.i?'<i>'+q.t+'</i>':q.t.replace(/</g,'&lt;').replace(/ /g,'&nbsp;');return q.k==='b'?'<sub>'+h+'</sub>':q.k==='p'?'<sup>'+h+'</sup>':h;}).join('')+'</span>';
+const FR=(a,b)=>`<span class="fr"><span>${M(a)}</span><span>${M(b)}</span></span>`;
+const LIM=a=>`<span class="lim"><span>${M('lim')}</span><span>${M(a)}</span></span>`;
+const ln=(h,hide)=>`<div class="ln${hide?' hide':''}">${h}</div>`, star=(h,hide)=>`<div class="star${hide?' hide':''}">${h}</div>`;
+/* ---- 화면 ---- */
+const box=$('box'),cv=document.createElement('canvas');box.appendChild(cv);const c=cv.getContext('2d');let W=0,H=0,BX=[];
+function rs(){const r=box.getBoundingClientRect(),d=devicePixelRatio||1;if(r.width===W&&r.height===H&&cv.width===Math.round(W*d))return;W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);c.setTransform(d,0,0,d,0,0);}
+rs();if(window.ResizeObserver)new ResizeObserver(rs).observe(box);addEventListener('resize',rs);
+/* 좌표 평면 하나: v={x0,x1,y0,y1}, r=()=>[왼쪽,위,폭,높이] */
+class View{
+  constructor(v,r){this.v=v;this.r=r;}
+  X(x){const[l,,w]=this.r();return l+(x-this.v.x0)/(this.v.x1-this.v.x0)*w;}
+  Y(y){const[,t,,h]=this.r();return t+(this.v.y1-y)/(this.v.y1-this.v.y0)*h;}
+  iX(p){const[l,,w]=this.r();return this.v.x0+(p-l)/w*(this.v.x1-this.v.x0);}
+  iY(p){const[,t,,h]=this.r();return this.v.y1-(p-t)/h*(this.v.y1-this.v.y0);}
+  axes(o={}){const u=U(),[l,t,w,h]=this.r(),ox=this.X(0),oy=this.Y(0);
+    arrow(l,oy,l+w,oy,COL.ink,.5);T(o.x||'x',l+w-u*.4,oy+u*2.6,COL.ink,3.2,'right');
+    if(!o.noY){arrow(ox,t+h,ox,t,COL.ink,.5);T(o.y||'y',ox+u*1.2,t+u*1.5,COL.ink,3.2,'left');if(!o.noO)T('O',ox-u*.9,oy+u*2.2,COL.ink,3,'right');}}
+  curve(f,a,b,o={}){const n=Math.max(40,Math.ceil((this.X(b)-this.X(a))/2)),[,t,,h]=this.r();c.save();c.beginPath();c.rect(0,t-U(),W,h+2*U());c.clip();c.beginPath();
+    for(let i=0;i<=n;i++){const x=a+(b-a)*i/n,p=clamp(this.Y(f(x)),-9e3,9e3);i?c.lineTo(this.X(x),p):c.moveTo(this.X(x),p);}
+    c.strokeStyle=o.col||COL.ink;c.lineWidth=U()*(o.w||1);c.lineJoin=c.lineCap='round';if(o.dash)c.setLineDash([U()*1.6,U()*1.3]);c.stroke();c.restore();}
+  /* 점 (x,y) 를 지나고 기울기 m 인 직선, 화면에서 양쪽으로 L 만큼 */
+  slope(x,y,m,L,col,w,dash){const px=this.X(x),py=this.Y(y),a=Math.atan2(this.Y(y+m)-py,this.X(x+1)-px),k=L*U();
+    seg(px-k*Math.cos(a),py-k*Math.sin(a),px+k*Math.cos(a),py+k*Math.sin(a),col,w,dash);return[px+k*Math.cos(a),py+k*Math.sin(a),a];}
+  dot(x,y,k){dotP(this.X(x),this.Y(y),k);}
+  drop(x,y,col){seg(this.X(x),this.Y(y),this.X(x),this.Y(0),col||COL.ink,.4,1);} // x 축 점선 수선
+}
+function seg(a,b,d,e,col,w,dash){const u=U();c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.strokeStyle=col;c.lineWidth=u*(w||.5);c.lineCap=dash?'butt':'round';if(dash)c.setLineDash(dash===1?[u*1,u*.9]:[u*2,u*1.4]);c.stroke();c.setLineDash([]);}
+function arrow(a,b,d,e,col,w,L){const u=U(),t=Math.atan2(e-b,d-a);L=(L||2)*u;seg(a,b,d,e,col,w);seg(d,e,d-L*Math.cos(t-.42),e-L*Math.sin(t-.42),col,w);seg(d,e,d-L*Math.cos(t+.42),e-L*Math.sin(t+.42),col,w);}
+/* 점: '' 보통 · y/c 강조 · h 끌 수 있는 점(고리) · o 빈 점 */
+function dotP(x,y,k=''){const u=U(),col=k.includes('y')?COL.y:k.includes('c')?COL.c:COL.ink;c.beginPath();c.arc(x,y,u*(k.includes('o')?1.2:1.35),0,7);
+  if(k.includes('o')){c.fillStyle=COL.bg;c.fill();c.strokeStyle=col;c.lineWidth=u*.6;c.stroke();}
+  else{c.fillStyle=col;c.fill();c.strokeStyle=COL.bg;c.lineWidth=u*.4;c.stroke();}
+  if(k.includes('h')){c.beginPath();c.arc(x,y,u*2.5,0,7);c.strokeStyle=col;c.lineWidth=u*.5;c.stroke();}}
+function cross(x,y,n,col){const u=U(),r=u*1.35;for(let i=0;i<n;i++){const q=y-i*u*3;seg(x-r,q-r,x+r,q+r,col,.75);seg(x-r,q+r,x+r,q-r,col,.75);}} // 중근은 세로로 쌓는다
+const FF='"Times New Roman","Apple SD Gothic Neo","Malgun Gothic",serif';
+function T(s,x,y,col,size=3,al='center'){const u=U(),q=toks(s);let w=0;
+  for(const t of q){t.f=`${t.i?'italic ':''}bold ${u*size*(t.k?.68:1)}px ${FF}`;c.font=t.f;t.w=c.measureText(t.t).width+(t.i?u*.12:0);w+=t.w;}
+  let p=al==='center'?x-w/2:al==='right'?x-w:x;p=clamp(p,1,Math.max(1,W-w-1));y=clamp(y,u*size*.5,H-u*size*.5);BX.push([p,y-u*size*.42,w,u*size*.84,s]);
+  c.textAlign='left';c.textBaseline='middle';c.lineJoin='round';
+  for(const pass of[0,1]){let z=p;for(const t of q){c.font=t.f;const yy=y+(t.k==='b'?u*size*.28:t.k==='p'?-u*size*.34:0);if(pass){c.fillStyle=col;c.fillText(t.t,z,yy);}else{c.strokeStyle=COL.bg;c.lineWidth=u*.9;c.strokeText(t.t,z,yy);}z+=t.w;}}}
+function hatch(path,col,ang=1,gap=1.5,w=.32){const u=U();c.save();path();c.clip();c.strokeStyle=col;c.lineWidth=u*w;const g=u*gap;c.beginPath();for(let x=-H-W;x<W+H;x+=g){if(ang>0){c.moveTo(x,H);c.lineTo(x+H,0);}else{c.moveTo(x,0);c.lineTo(x+H,H);}}c.stroke();c.restore();}
+/* 손가락·펜·마우스 공통 끌기 */
+function bindDrag(down,move,up=()=>{}){
+  let act=false;const pos=(a,b)=>{const r=cv.getBoundingClientRect();return[a-r.left,b-r.top];};
+  cv.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];act=true;down(...pos(t.clientX,t.clientY));},{passive:false});
+  cv.addEventListener('touchmove',e=>{e.preventDefault();if(!act)return;const t=e.changedTouches[0];move(...pos(t.clientX,t.clientY));},{passive:false});
+  cv.addEventListener('touchend',e=>{e.preventDefault();if(act){act=false;up();}},{passive:false});
+  cv.addEventListener('mousedown',e=>{act=true;down(...pos(e.clientX,e.clientY));});
+  addEventListener('mousemove',e=>{if(act)move(...pos(e.clientX,e.clientY));});
+  addEventListener('mouseup',()=>{if(act){act=false;up();}});}
+/* 값을 부드럽게 옮기기 */
+let AN=null;const anim=(ms,f,end)=>{const t0=performance.now();AN=now=>{const g=(now-t0)/ms;f(ease(g));if(g>=1){AN=null;end&&end();}};};
+const near=(px,py,L)=>L.map((q,i)=>[Math.hypot(q[0]-px,q[1]-py),i]).sort((a,b)=>a[0]-b[0])[0][1];
+$('bDark').onclick=()=>setDark(COL.bg==='#ffffff');
+document.addEventListener('click',e=>{if(e.target.tagName==='BUTTON')e.target.blur();});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+addEventListener('error',e=>{$('say').textContent='오류: '+e.message+' ('+e.lineno+'줄)';});
+/* ================= 실험 ================= */
+const NM=31,S=[n=>1-Math.pow(2,-n),n=>Math.log2(n+1)];
+const mk=i=>new View({x0:-2,x1:36,y0:-.7,y1:5.5},()=>{const u=U();return PORT?[u,u+i*H/2,W-2*u,H/2-u*2.5]:[u+i*(W/2+u),u,W/2-u*3,H-u*3.4];});
+const VV=[mk(0),mk(1)],s={n:3,fin:false};
+const hit=(x,y)=>PORT?0:(x>W/2?1:0);let g=0;
+bindDrag((x,y)=>{AN=null;g=hit(x,y);s.n=clamp(Math.round(VV[g].iX(x)),1,NM);},x=>{s.n=clamp(Math.round(VV[g].iX(x)),1,NM);});
+$('b0').onclick=()=>{AN=null;s.n=3;s.fin=false;};
+$('b1').onclick=()=>{const n0=s.n;anim(1600,t=>{s.n=Math.round(n0+(NM-n0)*t);},()=>{s.fin=true;});};
+function draw(){
+  const u=U(),n=s.n;
+  VV.forEach((V,i)=>{V.axes({x:'n',y:'S_n'});
+    for(let k=1;k<=5;k++){seg(V.X(0)-u*.6,V.Y(k),V.X(0)+u*.6,V.Y(k),COL.ink,.45);T(String(k),V.X(0)-u*1.4,V.Y(k),COL.ink,2.8,'right');}
+    if(i===0)seg(V.X(0),V.Y(1),V.X(35),V.Y(1),COL.y,.5,1);
+    const w=(V.X(1)-V.X(0))*.8;
+    for(let k=1;k<=n;k++){const y1=V.Y(S[i](k)),y0=V.Y(S[i](k-1)),x=V.X(k)-w/2,last=k===n;c.fillStyle=last?COL.c:COL.ink;c.fillRect(x,Math.min(y1,y0-u*.35),w,Math.max(u*.35,y0-y1));}
+    T(i?'②':'①',V.X(18),V.Y(i?1.6:3.6),COL.ink,4.4);
+    const Y=V.Y(S[i](n)),X=V.X(n);seg(X+w/2,Y,X+w/2+u*2.4,Y,COL.y,.5);
+    T('S_{'+n+'}',X+w/2+u*3,Y+(i?0:-u*2.6),COL.y,3.4,'left');});
+  say(s.fin?'① 은 1 을 못 넘고, ② 는 어떤 높이든 언젠가 넘는다':`좌우로 끌어 ${M('n')} 을 키워 보자 — 맨 끝 조각이 ${M('a_n')}, 쌓인 높이가 ${M('S_n')}`);
+  const e=Math.log2(n+1),q=Number.isInteger(e)?` = ${e}`:'';
+  note(ln(`① ${M('a_n = ')}${FR('1','2^n')} → 0`)+ln(`${M(`S_{${n}} = 1 − `)}${FR('1','2^{'+n+'}')}${s.fin?' <b class="y">⇒ 1 에 수렴</b>':''}`)
+   +ln(`② ${M('a_n = log_2')}${FR('n + 1','n')} → 0`)+ln(`${M(`S_{${n}} = log_2 ${n+1}`+q)}${s.fin?' <b class="c">⇒ 발산</b>':''}`)
+   +star(`${M('a_n')} → 0 만으로는 알 수 없다<br>급수 = 부분합 ${M('S_n')} 의 극한`,!s.fin));
+}
+function loop(now){if(AN)AN(now);c.clearRect(0,0,W,H);BX=[];draw(now);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
