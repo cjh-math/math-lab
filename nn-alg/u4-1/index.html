@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ffffff">
+<title>원에서 그래프로</title>
+<style>
+/* 흰 바탕·검은 글씨. 수업 때 흑백 반전하면 검은 바탕·흰 선, 파랑 → 노랑빛 주황, 진한 주황 → 하늘색 */
+:root{--bg:#fff;--ink:#000;--y:#0047c2;--c:#b34700;--u:1vmin}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;touch-action:none;
+  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:700}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:max(calc(3*var(--u)),env(safe-area-inset-top)) max(calc(3.5*var(--u)),env(safe-area-inset-right)) max(calc(2.6*var(--u)),env(safe-area-inset-bottom)) max(calc(3.5*var(--u)),env(safe-area-inset-left))}
+header{display:flex;align-items:flex-end;gap:calc(2*var(--u))}
+.crumb{white-space:nowrap;display:flex;align-items:center;gap:calc(1.4*var(--u));font-size:calc(2.4*var(--u));font-weight:800;color:var(--y)}
+.crumb button{font:inherit;color:var(--ink);background:none;border:calc(.4*var(--u)) solid var(--ink);border-radius:99px;padding:calc(.3*var(--u)) calc(1.6*var(--u));cursor:pointer}
+.crumb button.on{color:var(--bg);background:var(--y);border-color:var(--y)}
+h1{margin:calc(1*var(--u)) 0 0;font-size:calc(4.6*var(--u));font-weight:900;letter-spacing:-.02em;word-break:keep-all}
+#pills{margin-left:auto;display:flex;gap:calc(1.2*var(--u));flex-wrap:nowrap}
+#pills button{white-space:nowrap;font:inherit;font-size:calc(2.5*var(--u));font-weight:800;color:var(--ink);background:none;border:calc(.4*var(--u)) solid var(--ink);border-radius:calc(1.2*var(--u));padding:calc(1.2*var(--u)) calc(2*var(--u));cursor:pointer}
+#pills button:active,#pills button.on{background:var(--y);color:var(--bg);border-color:var(--y)}
+#say{height:calc(6*var(--u));display:flow-root;line-height:calc(6*var(--u));white-space:nowrap;margin-top:calc(.8*var(--u));font-size:calc(3*var(--u));color:var(--y)}
+#body{position:relative;flex:1;min-height:0;margin-top:calc(1*var(--u))}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* 칠판 투사(가로): 기기 화면 전체를 쓴다(HDMI 미러링이면 아이패드 화면 모양 그대로 투사). 아래 1/3 은 비운다 — 뒷자리에서 가려 안 보이는 곳 */
+@media (orientation:landscape){#app{inset:auto;left:var(--sx);top:var(--sy);width:var(--sw);height:calc(var(--sh)*2/3)}
+  /* 가로 핸드폰: 가운데 아이패드 비율 틀 — 노치는 양옆 띠에 들어가므로 좌우 안전 여백 대신 기본 여백 */
+  html.framed #app{padding-left:calc(3.5*var(--u));padding-right:calc(3.5*var(--u))}}
+@media (orientation:portrait){
+  header{flex-wrap:wrap} .crumb,.crumb button{font-size:calc(2.75*var(--u))!important} .crumb{gap:calc(1*var(--u))!important;flex-wrap:wrap;row-gap:calc(.6*var(--u))}
+  h1{font-size:calc(6.2*var(--u))} .crumb{font-size:calc(3.2*var(--u))}
+  #pills{margin-left:0;width:100%} #pills button{flex:1;font-size:calc(3.5*var(--u));padding:calc(1.8*var(--u)) calc(1*var(--u))}
+  #say{font-size:calc(4*var(--u));height:calc(17*var(--u));line-height:1.4;white-space:normal;word-break:keep-all}
+}
+i,.n{font-family:"Times New Roman",serif;font-weight:900}
+h1{white-space:nowrap} @media (orientation:portrait){h1{white-space:normal}}
+sup,sub{font-size:.66em;line-height:0} .fr{display:inline-flex;flex-direction:column;vertical-align:middle;line-height:1.02;font-size:.82em;text-align:center;margin:0 .15em}
+.fr>span:first-child{border-bottom:.09em solid currentColor;padding:0 .12em}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <div class="crumb">NN 대수 · 삼각함수의 그래프<button data-s="0">① 사인</button><button data-s="1">② 코사인</button><button id="bDark" title="칠판용 검은 화면">◐</button></div>
+      <h1 id="title"></h1>
+    </div>
+    <div id="pills"></div>
+  </header>
+  <div id="say"></div>
+  <div id="body"><canvas id="cv"></canvas></div>
+</div>
+<script>
+"use strict";
+// 흰 화면(핸드폰·인쇄) ↔ 검은 화면(칠판 투사)
+const PAL={light:{ink:'#000000',y:'#0047c2',c:'#b34700',bg:'#ffffff'},dark:{ink:'#ffffff',y:'#ffb83d',c:'#4cb8ff',bg:'#000000'}};
+const COL={...PAL.light};
+function setDark(on){Object.assign(COL,on?PAL.dark:PAL.light);const r=document.documentElement.style;
+  r.setProperty('--bg',COL.bg);r.setProperty('--ink',COL.ink);r.setProperty('--y',COL.y);r.setProperty('--c',COL.c);
+  document.querySelector('meta[name=theme-color]').content=COL.bg;try{localStorage.setItem('labDark',on?'1':'0');}catch(e){}}
+setDark((()=>{try{return localStorage.getItem('labDark')==='1';}catch(e){return false;}})());
+let _u=1;const U=()=>_u,PAD=1.44; // 선생님 아이패드 가로 비율(1180×820)
+function fit(){const W=innerWidth,H=innerHeight,r=document.documentElement.style;
+  const framed=W>=H&&W/H>1.45&&H<600; // 가로 핸드폰만 가운데 아이패드 비율 틀
+  document.documentElement.classList.toggle('framed',framed);
+  if(W>=H){const sw=framed?Math.round(H*PAD):W,sh=H;_u=Math.min(sw,sh*1.45)/145;
+    r.setProperty('--sw',sw+'px');r.setProperty('--sh',sh+'px');r.setProperty('--sx',(W-sw)/2+'px');r.setProperty('--sy',(H-sh)/2+'px');}
+  else _u=Math.min(W,H)/100;
+  r.setProperty('--u',_u+'px');}
+fit();addEventListener('resize',fit);
+const $=id=>document.getElementById(id),PI=Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
+
+/* ---------- 수식 섞인 글: *x* 이탤릭 · ^{ } 위 · _{ } 아래 · ~{a|b} 분수 · **굵은 색 글 X ---------- */
+function parse(s){const out=[];let i=0,it=false,buf='';const fl=()=>{if(buf){out.push({k:'t',s:buf,it});buf='';}};
+  const grp=()=>{let d=1,j=i;while(d){const ch=s[j++];if(ch==='{')d++;else if(ch==='}')d--;}const g=s.slice(i,j-1);i=j;return g;};
+  while(i<s.length){const ch=s[i];
+    if(ch==='*'){fl();it=!it;i++;}
+    else if((ch==='^'||ch==='_'||ch==='~')&&s[i+1]==='{'){fl();i+=2;const g=grp();
+      if(ch==='~'){let d=0,p=0;for(;p<g.length;p++){if(g[p]==='{')d++;else if(g[p]==='}')d--;else if(g[p]==='|'&&!d)break;}out.push({k:'f',n:parse(g.slice(0,p)),d:parse(g.slice(p+1))});}
+      else out.push({k:ch,c:parse(g)});}
+    else{buf+=ch;i++;}}
+  fl();return out;}
+const html=s=>(function h(a){return a.map(n=>n.k==='t'?(n.it?`<i>${n.s}</i>`:n.s.replace(/[A-Za-zπθσ0-9()+=−×,.<>≤≥|]+/g,m=>`<span class="n">${m.replace(/</g,'&lt;')}</span>`)):n.k==='^'?`<sup>${h(n.c)}</sup>`:n.k==='_'?`<sub>${h(n.c)}</sub>`:`<span class="fr"><span>${h(n.n)}</span><span>${h(n.d)}</span></span>`).join('');})(parse(s.replace(/ (=|≠|\+|−|×|<|≤) (?!P\()/g,'\u00a0$1\u00a0').replace(/(sin|cos|_\{2\}) /g,'$1\u00a0')));
+
+/* ---------- 큰 그림판 하나 ---------- */
+const G={u:1,W:0,H:0,c:null};
+const FONT='"Times New Roman","Pretendard","Apple SD Gothic Neo","Malgun Gothic",serif';
+function sizeCv(){const cv=$('cv'),r=$('body').getBoundingClientRect(),d=devicePixelRatio||1;G.W=r.width;G.H=r.height;G.tall=innerHeight>innerWidth;G.u=U()*(G.tall?1.3:1);
+  cv.width=Math.round(G.W*d);cv.height=Math.round(G.H*d);G.c=cv.getContext('2d');G.c.setTransform(d,0,0,d,0,0);G.w=G.W/G.u;G.h=G.H/G.u;}
+// 좌표는 모두 u 단위(글자 크기 기준)로 받는다
+const px=v=>v*G.u;
+function pen(col,lw,dash){const c=G.c;c.strokeStyle=col||COL.ink;c.lineWidth=px(lw||.6);c.lineCap=dash?'butt':'round';c.lineJoin='round';c.setLineDash(dash?[px(1.1),px(.9)]:[]);}
+function line(x1,y1,x2,y2,col,lw,dash){const c=G.c;pen(col,lw,dash);c.beginPath();c.moveTo(px(x1),px(y1));c.lineTo(px(x2),px(y2));c.stroke();c.setLineDash([]);}
+function path(pts,close){const c=G.c;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(px(p[0]),px(p[1])):c.moveTo(px(p[0]),px(p[1])));if(close)c.closePath();}
+function poly(pts,o={}){const c=G.c;path(pts,o.close!==false);if(o.fill){c.fillStyle=o.fill;c.fill();}if(o.hatch)hatch(pts,o.hatch,o.dir);if(o.col!==null){pen(o.col,o.lw,o.dash);path(pts,o.close!==false);c.stroke();c.setLineDash([]);}}
+function hatch(pts,col,dir){const c=G.c;c.save();path(pts,true);c.clip();pen(col,.42);const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),h=y1-y0,s=1.7;
+  c.beginPath();for(let t=Math.floor((x0-h)/s)*s;t<x1+h;t+=s){if(dir==='\\'){c.moveTo(px(t),px(y0));c.lineTo(px(t+h),px(y1));}else{c.moveTo(px(t),px(y1));c.lineTo(px(t+h),px(y0));}}c.stroke();c.restore();}
+const rect=(x,y,w,h,o)=>poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],o);
+function circ(x,y,r,o={}){const c=G.c;c.beginPath();c.arc(px(x),px(y),px(r),0,7);if(o.fill){c.fillStyle=o.fill;c.fill();}if(o.col!==null){pen(o.col,o.lw,o.dash);c.beginPath();c.arc(px(x),px(y),px(r),0,7);c.stroke();c.setLineDash([]);}}
+function arc(x,y,r,a,b,col,lw,dash){const c=G.c;pen(col,lw,dash);c.beginPath();c.arc(px(x),px(y),px(r),-a,-b,b>a);c.stroke();c.setLineDash([]);} // 각은 반시계가 +
+function head(x1,y1,x2,y2,col,lw,L=2){const a=Math.atan2(y2-y1,x2-x1);for(const s of [-.42,.42])line(x2,y2,x2-L*Math.cos(a+s),y2-L*Math.sin(a+s),col,lw);}
+function arrow(x1,y1,x2,y2,col,lw=.7,L=2){line(x1,y1,x2,y2,col,lw);head(x1,y1,x2,y2,col,lw,L);}
+function grab(x,y,col){circ(x,y,2.5,{col:col||COL.y,lw:.5});circ(x,y,1.5,{fill:col||COL.y,col:null});} // 끌 수 있는 점 = 고리 두른 점
+function dot(x,y,col,r=1.3){circ(x,y,r,{fill:col||COL.ink,col:null});}
+function ring(x,y,col){circ(x,y,1.3,{fill:COL.bg,col:col||COL.ink,lw:.6});}
+function txt(s,x,y,o={}){const c=G.c,size=o.size||3,nodes=parse(s),ops=[];
+  const lay=(a,X,Y,z)=>{for(const n of a){
+    if(n.k==='t'){const f=`${n.it?'italic ':''}bold ${px(z)}px ${FONT}`;c.font=f;ops.push([f,n.s,X,Y]);X+=c.measureText(n.s).width/G.u;}
+    else if(n.k==='^')X=lay(n.c,X+.1,Y-z*.42,z*.68)+.1;
+    else if(n.k==='_')X=lay(n.c,X,Y+z*.26,z*.68)+.1;
+    else{const k=ops.length,wn=lay(n.n,0,0,z*.82);const m=ops.length,wd=lay(n.d,0,0,z*.82),w=Math.max(wn,wd)+.5;
+      for(let i=k;i<m;i++){ops[i][2]+=X+(w-wn)/2+.2;ops[i][3]+=Y-z*.62;}for(let i=m;i<ops.length;i++){ops[i][2]+=X+(w-wd)/2+.2;ops[i][3]+=Y+z*.6;}
+      ops.push(['bar',X+.2,X+w+.2,Y-.02*z]);X+=w+.4;}}
+    return X;};
+  c.textAlign='left';c.textBaseline='middle';const w=lay(nodes,0,0,size),dx=x-(o.al==='l'?0:o.al==='r'?w:w/2),col=o.col||COL.ink;
+  for(const pass of [0,1])for(const p of ops){
+    if(p[0]==='bar'){if(pass)line(p[1]+dx,p[3]+y,p[2]+dx,p[3]+y,col,.32);continue;}
+    c.font=p[0];const X=px(p[2]+dx),Y=px(p[3]+y);
+    if(!pass){if(o.halo===false)continue;c.setLineDash([]);c.lineJoin='round';c.lineWidth=px(.9);c.strokeStyle=COL.bg;c.strokeText(p[1],X,Y);}else{c.fillStyle=col;c.fillText(p[1],X,Y);}}
+  return w;}
+/* 좌표평면: 사각 영역(x,y,w,h: u 단위)에 수학 창 */
+class View{constructor(r,x0,x1,y0,y1,eq){Object.assign(this,{r,x0,x1,y0,y1});let sx=r[2]/(x1-x0),sy=r[3]/(y1-y0);if(eq)sx=sy=Math.min(sx,sy);this.sx=sx;this.sy=sy;this.ox=r[0]+(r[2]-sx*(x1-x0))/2-x0*sx;this.oy=r[1]+(r[3]-sy*(y1-y0))/2+y1*sy;}
+  X(x){return this.ox+x*this.sx;}Y(y){return this.oy-y*this.sy;}iX(p){return (p-this.ox)/this.sx;}iY(p){return (this.oy-p)/this.sy;}
+  axes(o={}){const X0=this.X(this.x0),X1=this.X(this.x1),Y0=this.Y(this.y0),Y1=this.Y(this.y1),ox=this.X(0),oy=this.Y(0);
+    arrow(X0,oy,X1,oy,COL.ink,.5);txt(o.x||'*x*',X1-.6,oy-2.4,{size:3.2});
+    if(o.noY)return;arrow(ox,Y0,ox,Y1,COL.ink,.5);txt(o.y||'*y*',ox+2.2,Y1+1,{size:3.2});if(!o.noO)txt('O',ox-(o.dO||1.8),oy+2.1,{size:3});}
+  curve(f,a,b,col,lw,dash){const pts=[],n=160;for(let i=0;i<=n;i++){const x=a+(b-a)*i/n;pts.push([this.X(x),clamp(this.Y(f(x)),-500,900)]);}poly(pts,{close:false,col,lw:lw||1,dash});return pts;}
+  tick(x,s,o={}){const oy=this.Y(0);line(this.X(x),oy-.8,this.X(x),oy+.8,COL.ink,.45);if(s)txt(s,this.X(x),oy+(o.dy||3),{size:o.size||3,col:o.col});}
+}
+/* 부드럽게 움직이기 */
+const anim={L:[],to(o,k,v,ms=900,done){this.L=this.L.filter(a=>!(a.o===o&&a.k===k));this.L.push({o,k,a:o[k],b:v,t:performance.now(),ms,done});},
+  stop(){this.L=[];},step(now){for(const a of [...this.L]){const g=(now-a.t)/a.ms;a.o[a.k]=g>=1?a.b:a.a+(a.b-a.a)*ease(g);if(g>=1){this.L=this.L.filter(x=>x!==a);a.done&&a.done();}}}};
+const say=t=>{const e=$('say');if(e._t!==t){e._t=t;e.innerHTML=html(t);}};
+const pills=a=>{const p=$('pills');p.innerHTML='';for(const [t,f] of a){const b=document.createElement('button');b.innerHTML=html(t);b.onclick=f;p.appendChild(b);}};
+const near=(p,q,r=5.5)=>Math.hypot(p[0]-q[0],p[1]-q[1])<r;
+/* 손가락·펜·마우스 공통 끌기 */
+function bindDrag(el,down,move,up){let act=false;const pos=(cx,cy)=>{const r=el.getBoundingClientRect();return [(cx-r.left)/G.u,(cy-r.top)/G.u];};
+  el.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];act=true;down(pos(t.clientX,t.clientY));},{passive:false});
+  el.addEventListener('touchmove',e=>{e.preventDefault();if(!act)return;const t=e.changedTouches[0];move(pos(t.clientX,t.clientY));},{passive:false});
+  for(const n of ['touchend','touchcancel'])el.addEventListener(n,e=>{e.preventDefault();if(act){act=false;up();}},{passive:false});
+  el.addEventListener('mousedown',e=>{act=true;down(pos(e.clientX,e.clientY));});
+  addEventListener('mousemove',e=>{if(act)move(pos(e.clientX,e.clientY));});
+  addEventListener('mouseup',()=>{if(act){act=false;up();}});}
+
+/* ================= 이 실험의 장면 ================= */
+const TK=[[0,''],[PI/2,'~{π|2}'],[PI,'π'],[3*PI/2,'~{3π|2}'],[2*PI,'2π']];
+const LB={sin:[[0,0],[-2.6,0],[0,1],[0,1]],cos:[[-2.8,0],[0,1],[3,0],[0,0]]}; // 눈금 글자는 곡선이 없는 쪽에
+function mk(kind,idx){const f=kind==='sin'?Math.sin:Math.cos;return()=>{
+  const s={th:PI/6,max:PI/6,drag:null,full:false};let O,R,v;
+  say(kind==='sin'?'점 P 를 끌어 원을 한 바퀴 돌려 보자':'이번에는 *x*좌표 막대 — 세워서 옮긴다');
+  const fin=()=>{s.full=true;say(kind==='sin'?'sin θ = 원 위의 점의 *y*좌표 ⇒ 막대를 θ축에 그대로 붙인다, 한 바퀴 = 주기 2π':'cos θ = 원 위의 점의 *x*좌표 ⇒ 막대를 ~{π|2} 돌려 붙인다, *y*축에 대하여 대칭');};
+  pills([['한 바퀴 돌리기',()=>{s.th=0;s.max=0;s.full=false;anim.to(s,'th',2*PI,5200,fin);anim.L[0].lin=1;}],['처음부터',()=>go(idx)]]);
+  return{down(q){if(near(q,[O[0]+R*Math.cos(s.th),O[1]-R*Math.sin(s.th)],8)||Math.hypot(q[0]-O[0],q[1]-O[1])<R+4){s.drag='c';anim.stop();this.move(q);}else if(q[0]>v.X(-.3)){s.drag='g';anim.stop();this.move(q);}},
+  move(q){if(s.drag==='c'){let a=Math.atan2(O[1]-q[1],q[0]-O[0]);let d=a-s.th;while(d>PI)d-=2*PI;while(d<-PI)d+=2*PI;s.th=clamp(s.th+d,0,2*PI);}
+    if(s.drag==='g')s.th=clamp(v.iX(q[0]),0,2*PI);},
+  up(){s.drag=null;if(s.max>2*PI-.02&&!s.full)fin();},
+  draw(){const T=G.tall;s.max=Math.max(s.max,s.th);
+    if(T){R=15;O=[G.w/2,R+6];v=new View([5,2*R+15,G.w-7,2*R+10],-.15,2*PI+.55,-1.33,1.33);}
+    else{R=Math.min(17.5,(G.h-9)/2);O=[R+5,G.h/2];const gx=2*R+15;v=new View([gx,O[1]-R*1.3,G.w-gx-2,R*2.6],-.12,2*PI+.5,-1.3,1.3);}
+    const Px=O[0]+R*Math.cos(s.th),Py=O[1]-R*Math.sin(s.th),r2=v.sy,val=f(s.th),gx=v.X(s.th),gy=v.Y(val);
+    arrow(O[0]-R-3.5,O[1],O[0]+R+4.5,O[1],COL.ink,.5);arrow(O[0],O[1]+R+3.5,O[0],O[1]-R-4,COL.ink,.5);txt('*x*',O[0]+R+4,O[1]+2.6,{size:3});txt('*y*',O[0]+2.2,O[1]-R-3,{size:3});txt('O',O[0]-1.9,O[1]+2.2,{size:3});
+    circ(O[0],O[1],R,{lw:.9});line(O[0],O[1],Px,Py,COL.ink,.7);arc(O[0],O[1],4,0,s.th,COL.ink,.6);
+    if(s.th>.45&&Math.abs(Math.sin(s.th/2))>.3)txt('θ',O[0]+6.3*Math.cos(s.th/2),O[1]-6.3*Math.sin(s.th/2),{size:3});
+    // 그래프 축
+    arrow(v.X(-.12),v.Y(0),v.X(v.x1),v.Y(0),COL.ink,.5);arrow(v.X(0),v.Y(-1.3),v.X(0),v.Y(1.3),COL.ink,.5);txt('θ',v.X(v.x1)-.4,v.Y(0)-2.7,{size:3.2});txt('*y*',v.X(0)+2.2,v.Y(1.3)+2,{size:3});txt('O',v.X(0)-1.9,v.Y(0)+2.2,{size:3});
+    TK.forEach(([t,l],k)=>{if(!k)return;const [dx,up]=LB[kind][k-1];v.tick(t,'');txt(l,v.X(t)+dx,v.Y(0)+(up?-1:1)*(l.includes('~')?4.3:3.1),{size:3});});
+    for(const y of [1,-1]){line(v.X(0)-.8,v.Y(y),v.X(0)+.8,v.Y(y),COL.ink,.45);txt(y>0?'1':'−1',v.X(0)-2.4,v.Y(y),{size:3});}
+    // 지나온 막대
+    for(let k=1;k<=24;k++){const t=k*PI/12;if(t<=s.max+1e-9&&Math.abs(f(t))>1e-6)line(v.X(t),v.Y(0),v.X(t),v.Y(f(t)),COL.y,.5);}
+    if(s.max>.002)v.curve(f,0,s.max,COL.ink,1.2);
+    if(kind==='sin'){line(Px,Py,gx,gy,COL.c,.5,1);line(Px,O[1],Px,Py,COL.y,1.5);}
+    else{line(Px,Py,Px,O[1],COL.ink,.45,1);line(O[0],O[1],Px,O[1],COL.y,1.5);
+      const top=O[1]-R*val;line(O[0],O[1],O[0],top,COL.y,1.5);if(Math.abs(val)>.12){const a=val>0?0:PI;arc(O[0],O[1],R*Math.abs(val),a,a+PI/2,COL.c,.6,1);}
+      line(O[0],top,gx,gy,COL.c,.5,1);}
+    line(gx,v.Y(0),gx,gy,COL.y,1.5);dot(gx,gy,COL.y,1.6);
+    grab(Px,Py);txt('P',Px+(Math.cos(s.th)>=0?3.8:-3.8),Py+(Math.sin(s.th)>=-.01?-3:3),{size:3.6,col:COL.y});
+    if(s.full)txt(kind==='sin'?'*y* = sin θ':'*y* = cos θ',v.X(kind==='sin'?2.75:4.05),v.Y(kind==='sin'?1.02:.55),{size:3.6});
+  }};};}
+const SCENES=[{title:'사인 곡선은 어디서 왔을까?',start:mk('sin',0)},{title:'코사인 곡선은 왜 *y*축 대칭일까?',start:mk('cos',1)}];
+
+/* ---------- 장면 전환·루프 ---------- */
+let cur=null,ci=0;
+function go(i){anim.stop();ci=i;document.querySelectorAll('.crumb button[data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===i));
+  $('title').innerHTML=html(SCENES[i].title);pills([]);say(' ');cur=SCENES[i].start();}
+document.querySelectorAll('.crumb button[data-s]').forEach(b=>b.onclick=()=>go(+b.dataset.s));
+$('bDark').onclick=()=>setDark(COL.bg==='#ffffff');
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'&&SCENES[1])go(1);else if(e.key==='ArrowLeft')go(0);});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.blur();});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+addEventListener('error',e=>{$('say').textContent='오류: '+e.message+' ('+e.lineno+'줄)';});
+bindDrag($('cv'),p=>cur.down&&cur.down(p),p=>cur.move&&cur.move(p),()=>cur.up&&cur.up());
+new ResizeObserver(sizeCv).observe($('body'));sizeCv();addEventListener('resize',sizeCv);
+function loop(now){anim.step(now);G.c.clearRect(0,0,G.W,G.H);cur.draw(now);requestAnimationFrame(loop);}
+go(0);requestAnimationFrame(loop);
+</script>
+</body>
+</html>
