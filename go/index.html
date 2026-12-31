@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>크롬으로 열기</title>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font-family:system-ui,sans-serif;background:#fff;color:#111;padding:24px;box-sizing:border-box}
+a{display:block;width:min(420px,100%);box-sizing:border-box;text-align:center;text-decoration:none;border-radius:16px;padding:22px 12px;font-size:24px;font-weight:700}
+#c{background:#0047c2;color:#fff}#d{color:#111;border:2px solid #999;font-size:18px;font-weight:500;padding:16px 12px}</style></head>
+<body><a id="c">크롬으로 열기</a><a id="d">여기서 그냥 보기</a>
+<script>
+/* 주소 뒤 ?경로 의 자료를 크롬 앱으로 연다. 이 사이트 안 경로만 받는다 */
+function pick(ua,touch,q){
+  const p=/^[a-z0-9][a-z0-9\-]*(\/[a-z0-9\-]+)*\/$/.test(q)?q:'',u='cjh-math.github.io/math-lab/'+p,w='https://'+u;
+  if(/CriOS/.test(ua))return {w,go:w};
+  if(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&touch>1))return {w,c:'googlechromes://'+u};
+  if(/Android/.test(ua))return {w,c:'intent://'+u+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(w)+';end'};
+  return {w,go:w};
+}
+const r=pick(navigator.userAgent,navigator.maxTouchPoints||0,location.search.slice(1).split('&')[0]);
+document.getElementById('d').href=r.w;document.getElementById('c').href=r.c||r.w;
+if(r.go)location.replace(r.go);else setTimeout(()=>{location.href=r.c;},150);
+</script></body></html>
